@@ -1,0 +1,93 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>ATTACK SHARK R6</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><style>
+:root{color-scheme:dark;--f:#0b0d10;--p:#14171c;--h:#20252d;--l:#2d333d;--t:#f2f4f7;--m:#96a0ae;--a:#00c2ff;--s:#031620;--e:#ff8076}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--f);color:var(--t);font:15px/1.5 system-ui,sans-serif}
+header{height:64px;padding:0 24px;background:var(--p);display:flex;align-items:center;gap:14px}
+h1{font-size:21px;font-weight:500;margin:0 auto 0 0}h1 span{font-size:15px;font-weight:400;color:var(--m);margin-right:8px}
+h2{font-size:18px;font-weight:500;margin:0}.m{color:var(--m)}
+button,input{font:inherit;color:inherit}button{cursor:pointer;background:var(--h);border:1px solid var(--h);border-radius:7px;padding:7px 14px}
+button:hover:enabled{border-color:var(--m);background:var(--l)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--a);outline-offset:2px}button.g{background:var(--a);border-color:var(--a);color:var(--s)}
+#cuerpo{flex:1;display:grid;grid-template:1fr auto/190px 1fr}
+nav{grid-row:1/3;padding:24px 16px;display:flex;flex-direction:column;gap:8px}
+nav button{background:none;border-color:transparent;color:var(--m);text-align:left;padding:10px 18px;font-size:16px;position:relative}
+nav button[aria-current]{background:var(--h);color:var(--t)}nav button[aria-current]:before{content:"";position:absolute;left:2px;top:12px;bottom:12px;width:3px;border-radius:2px;background:var(--a)}
+#portada{display:grid;grid-template-columns:1fr 1.3fr;align-items:center;padding:16px 28px;min-height:330px;overflow:hidden}
+#valor{font-size:clamp(56px,8vw,96px);font-weight:300;line-height:1.05;font-variant-numeric:tabular-nums}#valor small{font-size:24px;color:var(--a);margin-left:10px}
+#foto{justify-self:center;padding:0 70px;background:radial-gradient(closest-side,#00c2ff4d,transparent)}#foto img{display:block;height:min(48vh,380px)}#foto svg{display:none;height:min(48vh,420px);overflow:visible}
+#panel{background:var(--p);padding:24px;min-height:270px;min-width:0}
+.fila{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.tit{min-height:38px;margin-bottom:10px}#msg{flex:1;min-width:160px;color:var(--a)}#msg.e{color:var(--e)}
+#pista{position:relative;height:66px;margin:0 14px 10px;touch-action:none}#pista:before{content:"";position:absolute;inset:22px 0 auto;height:4px;border-radius:2px;background:var(--l)}
+#pista i{position:absolute;top:44px;transform:translateX(-50%);font:12.5px system-ui;color:var(--m)}#pista i:before{content:"";position:absolute;left:50%;top:-8px;height:5px;border-left:1px solid var(--l)}
+#pista b{position:absolute;top:24px;width:24px;height:24px;margin:-12px;border-radius:50%;background:var(--h);border:1.5px solid var(--m);font:13px/21px system-ui;text-align:center;cursor:ew-resize;user-select:none}
+#pista b:hover{scale:1.15}#pista b.u{background:var(--a);border-color:var(--a);color:var(--s)}
+#niveles,#hz{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
+.n{background:var(--f);border:1px solid var(--l);border-radius:8px;padding:8px}.n.u{border-color:var(--a)}
+.n input{width:100%;background:var(--h);border:1px solid var(--h);border-radius:7px;font-size:20px;text-align:center;padding:3px;margin-bottom:6px}
+.n div{display:flex;justify-content:space-between}.n button{padding:3px 5px;font-size:13px;white-space:nowrap}
+#hz{grid-template-columns:repeat(auto-fit,minmax(100px,150px));margin-bottom:16px}
+#hz button{background:var(--f);border-color:var(--l);padding:14px 6px;font-size:24px;line-height:1.3}#hz small{display:block;font-size:13px;color:var(--m)}
+#hz button[aria-pressed=true]{background:var(--a);border-color:var(--a);color:var(--s)}#hz button[aria-pressed=true] small{color:inherit}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:10px 48px;margin:0 0 14px}dt{color:var(--m)}dd{margin:0}
+#cop{justify-self:center}#err{max-width:560px}#sin{flex:1;display:grid;place-content:center;text-align:center;padding:24px}
+@media(max-width:760px){#cuerpo{display:block}nav{flex-direction:row;padding:12px;overflow:auto}nav button{padding:8px 14px;white-space:nowrap}header{gap:8px;padding:0 14px}h1 span{display:none}
+#portada{min-height:0;padding:16px 20px}#foto img,#foto svg{height:230px}#pista i:nth-of-type(even){display:none}}
+</style>
+<header><h1><span>ATTACK SHARK</span>R6</h1><span class="m" id="con"></span><span id="bat"></span><button id="re">Actualizar</button></header>
+<div id="sin"><p id="err" role="status">Buscando el mouse…</p><button id="cop" hidden>Copiar comando</button><p class="m" id="rein" hidden>Lo vuelvo a intentar cada pocos segundos.</p></div>
+<div id="cuerpo" hidden><nav><button data-s="dpi">Sensibilidad</button><button data-s="hz">Polling rate</button><button data-s="dis">Dispositivo</button></nav>
+<section id="portada"><div><div id="valor"></div><div class="m" id="nota"></div></div>
+<div id="foto"><img src="/mouse.png?t=__TOKEN__" alt="" onerror="this.nextElementSibling.style.display='block';this.remove()"><svg viewBox="0 0 212 400" aria-hidden="true"><defs>
+<radialGradient id="h"><stop stop-color="#00c2ff" stop-opacity=".3"/><stop offset="1" stop-color="#00c2ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="c" cx=".38" cy=".3" r=".75"><stop stop-color="#545a65"/><stop offset=".45" stop-color="#2c3139"/><stop offset="1" stop-color="#0e1013"/></radialGradient></defs>
+<circle cx="106" cy="200" r="248" fill="url(#h)"/>
+<path d="M22 14Q106-14 190 14C202 40 201 70 199 120C196 170 197 200 206 250C213 300 211 345 187 372Q150 400 106 400T25 372C1 345-1 300 6 250C15 200 16 170 13 120C11 70 10 40 22 14Z" fill="url(#c)" stroke="#4e5867" stroke-width="1.5"/>
+<g fill="none" stroke="#07090c" stroke-width="1.8"><path d="M106 0V178M14 160Q106 194 198 160"/><path d="M15 124h11v42H14zM14 172h12v42H10z" fill="#2c323c"/></g>
+<rect x="92" y="34" width="28" height="68" rx="13" fill="#06080a"/><rect x="98" y="41" width="16" height="54" rx="6" fill="#3a414d"/>
+<path d="M99 48h14m-14 7h14m-14 7h14m-14 7h14m-14 7h14m-14 7h14" stroke="#0b0d10"/><rect x="100" y="120" width="12" height="20" rx="4" fill="#00c2ff"/></svg></div></section>
+<section id="panel"><div class="fila tit"><h2 id="tit"></h2><span id="msg" role="status"></span><span class="fila" id="bots"><button id="mas">Agregar nivel</button><button id="des">Deshacer</button><button id="ap" class="g">Guardar</button></span></div>
+<div id="v-dpi"><div id="pista"></div><div id="niveles"></div></div>
+<div id="v-hz"><div id="hz"></div><p class="m" id="hn"></p></div>
+<div id="v-dis"><dl id="dl"></dl><p id="fw"></p></div></section></div>
+<script>
+const T="__TOKEN__",$=i=>document.getElementById(i),MIN=50,MAX=42000,R=Math.log(MAX/MIN);
+let E=null,N=[],S="dpi",ocupado=false;
+const el=(t,p={},...h)=>{const e=Object.assign(document.createElement(t),p);e.append(...h);return e};
+const ajustar=v=>Math.min(MAX,Math.max(MIN,Math.round(v/50)*50||MIN)),pos=v=>Math.log(v/MIN)/R*100+"%";
+const sucio=()=>E&&JSON.stringify(N)!=JSON.stringify(E.niveles),ms=h=>String(1000/h).replace(".",",")+" ms";
+function msg(t,e){$("msg").textContent=t;$("msg").title=t;$("msg").className=e?"e":""}
+async function api(ruta,datos){if(ocupado)return;ocupado=true;if(datos)msg("Hablando con el mouse…");pintar();
+ try{const r=await fetch("/api/"+ruta,{method:"POST",headers:{"X-Token":T},body:JSON.stringify(datos??{})});
+  const j=await r.json();if(j.error)throw Object.assign(Error(j.error),{orden:j.orden});const conservar=datos&&sucio();E=j;
+  if(!conservar||ruta=="dpi")N=j.niveles.map(x=>[...x]);msg(datos?"Guardado en el mouse":"")
+ }catch(e){const m=e instanceof TypeError?"La app se cerró. Ábrela de nuevo.":e.message;if(!datos){E=null;$("err").textContent=m;$("cop").hidden=!e.orden;$("cop").onclick=()=>navigator.clipboard.writeText(e.orden).then(()=>$("cop").textContent="Copiado");$("rein").hidden=false}msg(m,1)}
+ ocupado=false;pintar()}
+function pintar(){$("cuerpo").hidden=!E;$("sin").hidden=!!E;$("re").disabled=ocupado;$("con").textContent=E?E.conexion:"";
+ $("bat").textContent=E?`${E.bateria.porcentaje}%${E.bateria.cargando?" cargando":""}`:"";if(!E)return;
+ document.querySelectorAll("nav button").forEach(b=>b.dataset.s==S?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+ for(const s of["dpi","hz","dis"])$("v-"+s).hidden=s!=S;$("bots").hidden=S!="dpi";
+ $("tit").textContent={dpi:"Niveles de DPI",hz:"Lecturas por segundo",dis:"Conexión y firmware"}[S];
+ $("mas").disabled=ocupado||N.length>=6;$("des").hidden=!sucio();$("ap").disabled=ocupado||!sucio();portada();
+ $("pista").replaceChildren(...[50,100,200,400,800,1600,3200,6400,12800,25600,42000].map(v=>{const i=el("i",{textContent:v});i.style.left=pos(v);return i}),...N.map(punto));
+ $("niveles").replaceChildren(...N.map((v,i)=>{const u=!sucio()&&i+1==E.activo,
+  n=el("input",{type:"number",min:MIN,max:MAX,step:50,value:v[0],disabled:ocupado,onchange:()=>{const x=ajustar(+n.value);N[i]=[x,x];pintar()}});n.setAttribute("aria-label",`DPI del nivel ${i+1}`);
+  return el("div",{className:"n"+(u?" u":"")},n,el("div",{},
+   el("button",{textContent:u?"En uso":"Usar",disabled:ocupado||u||sucio(),title:sucio()?"Guarda los cambios primero":"",onclick:()=>api("activo",{nivel:i+1})}),
+   el("button",{textContent:"Quitar",disabled:ocupado||N.length<2,onclick:()=>{N.splice(i,1);pintar()}})))}));
+ $("hz").replaceChildren(...E.hz_validos.map(h=>{const b=el("button",{disabled:ocupado,onclick:()=>h!=E.hz&&api("hz",{hz:h})},String(h),el("small",{textContent:ms(h)}));b.setAttribute("aria-pressed",h==E.hz);b.setAttribute("aria-label",h+" Hz");return b}));
+ $("hn").textContent=E.hz_validos.length<7?"Por cable el máximo es 1000 Hz. Con el receptor 2.4G llega a 8000 Hz.":"Más de 1000 Hz gasta más batería y exige más al procesador.";
+ $("dl").replaceChildren(...[["Conexión",E.conexion],["Firmware del mouse",E.firmware],["Firmware del receptor",E.firmware_receptor??(E.hz_validos.length<7?"Conéctalo para leer su versión":"No se pudo leer")],["Perfil activo",E.perfil]].flatMap(([k,v])=>[el("dt",{textContent:k}),el("dd",{textContent:v})]));
+ $("fw").textContent=E.firmware_receptor?`Las versiones del mouse y del receptor ${E.firmware_coincide?"":"no "}coinciden.`:"";$("fw").className=E.firmware_coincide?"m":""}
+function portada(){const[v,u,n]={dpi:[N[E.activo-1]?.[0]??0,"DPI",`Nivel ${E.activo} en uso`],hz:[E.hz??"—","Hz",E.hz?`Una lectura cada ${ms(E.hz)}`:"Valor desconocido"],
+ dis:[E.bateria.porcentaje,"%",E.bateria.cargando?"Batería, cargando":"Batería"]}[S];$("valor").replaceChildren(String(v),el("small",{textContent:u}));$("nota").textContent=n}
+function punto(v,i){const b=el("b",{textContent:i+1,className:!sucio()&&i+1==E.activo?"u":""});b.style.left=pos(v[0]);
+ b.onpointerdown=e=>{if(ocupado)return;e.preventDefault();b.setPointerCapture(e.pointerId);const r=$("pista").getBoundingClientRect();
+  b.onpointermove=m=>{const f=Math.min(1,Math.max(0,(m.clientX-r.left)/r.width)),x=ajustar(MIN*Math.exp(R*f));N[i]=[x,x];b.style.left=pos(x);$("niveles").children[i].querySelector("input").value=x;portada()};
+  b.onpointerup=b.onpointercancel=()=>{b.onpointermove=null;pintar()}};return b}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{S=b.dataset.s;pintar()});
+$("mas").onclick=()=>{N.push([800,800]);pintar()};$("des").onclick=()=>{N=E.niveles.map(x=>[...x]);pintar()};
+$("ap").onclick=()=>api("dpi",{niveles:N});$("re").onclick=()=>api("estado");
+setInterval(()=>fetch("/api/ping",{method:"POST",headers:{"X-Token":T}}).catch(()=>{}),20000);
+setInterval(()=>E||api("estado"),3000);api("estado");
+</script></html>

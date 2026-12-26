@@ -1,0 +1,2 @@
+# ATTACK SHARK R6: da acceso al usuario de la sesión activa (cable 0021, receptor 0022)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="373e", ATTRS{idProduct}=="0021|0022", MODE="0660", TAG+="uaccess"

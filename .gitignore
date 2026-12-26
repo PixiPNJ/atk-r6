@@ -1,0 +1,8 @@
+/target
+/atk-r6
+/respaldo-python
+/flatpak/.flatpak-builder
+/flatpak/construccion
+/flatpak/repo
+*.flatpak
+*.tar.gz

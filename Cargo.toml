@@ -1,0 +1,16 @@
+[package]
+name = "atk-r6"
+version = "0.1.0"
+edition = "2024"
+description = "Configurador no oficial del ATTACK SHARK R6 para Linux"
+license = "MIT"
+repository = "https://github.com/PixiPNJ/atk-r6"
+
+[dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "wayland", "x11", "default_fonts", "clipboard"] }
+libc = "0.2"
+serde_json = "1"
+
+[profile.release]
+strip = true
+lto = "thin"

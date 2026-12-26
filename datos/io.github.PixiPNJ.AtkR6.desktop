@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=AtkR6
+GenericName=Configurador de mouse
+Comment=DPI y polling rate del ATTACK SHARK R6
+Exec=atk-r6
+Icon=io.github.PixiPNJ.AtkR6
+StartupWMClass=io.github.PixiPNJ.AtkR6
+Categories=Settings;HardwareSettings;
+Keywords=mouse;ratón;dpi;polling;attack;shark;
+Actions=web;
+
+[Desktop Action web]
+Name=Abrir en el navegador
+Exec=atk-r6 web
