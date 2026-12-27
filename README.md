@@ -13,6 +13,12 @@ The interface is in Spanish.*
 > Probado con un solo mouse: firmware `00.00.03.01`, USB `373e:0021` (cable) y `373e:0022`
 > (receptor). Úsalo bajo tu responsabilidad. Por Bluetooth no se puede configurar.
 
+## Requisitos
+
+Una distro **actual** de 64 bits (x86_64). El AppImage y el instalador se compilan en Ubuntu 26.04 y
+necesitan esa versión o una equivalente en adelante, como Fedora 44 o Bazzite al día. No hay soporte
+para sistemas más antiguos.
+
 ## Instalar
 
 ### Flatpak

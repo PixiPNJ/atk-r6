@@ -21,8 +21,8 @@ jobs:
           manifest-path: flatpak/io.github.PixiPNJ.AtkR6.yml
           cache-key: flatpak-${{ hashFiles('Cargo.lock', 'flatpak/*.yml') }}
   binario:
-    # Sistema fijo: usar una glibc antigua permite que funcione en más distros.
-    runs-on: ubuntu-24.04
+    # Solo se da soporte a distros actuales: se compila siempre en el Ubuntu LTS vigente.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: rustup update stable --no-self-update && rustup default stable
