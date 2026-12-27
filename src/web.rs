@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use std::{process, thread};
 
 const HTML: &str = include_str!("web.html");
+const ICONO: &[u8] = include_bytes!("../datos/io.github.PixiPNJ.AtkR6.svg");
 const INACTIVA: u64 = 180; // se cierra sola tras cerrar la pestaña
 
 fn segundos() -> u64 {
@@ -33,7 +34,7 @@ pub fn servir(abrir: bool) -> Res<()> {
     let puerto = srv.local_addr().map_err(|e| e.to_string())?.port();
     let url = format!("http://127.0.0.1:{puerto}/?t={token}");
     println!("Interfaz abierta en {url}\nCtrl+C para salir.");
-    if abrir && process::Command::new("xdg-open").arg(&url).spawn().is_err() {
+    if abrir && !crate::abrir_enlace(&url) {
         println!("No pude abrir el navegador; copia el enlace.");
     }
     let visto = Arc::new(AtomicU64::new(segundos()));
@@ -49,6 +50,12 @@ pub fn servir(abrir: bool) -> Res<()> {
         thread::spawn(move || atender(s, &token, &visto));
     }
     Ok(())
+}
+
+fn pagina(token: &str) -> String {
+    HTML.replace("__TOKEN__", token)
+        .replace("__VERSION__", crate::VERSION)
+        .replace("__REPO__", crate::REPO)
 }
 
 fn atender(s: TcpStream, token: &str, visto: &AtomicU64) -> Option<()> {
@@ -73,6 +80,9 @@ fn atender(s: TcpStream, token: &str, visto: &AtomicU64) -> Option<()> {
         }
     }
     if metodo == "GET" {
+        if igual(&ruta, &format!("/icono.svg?t={token}")) {
+            return responder(s, "200 OK", "image/svg+xml", ICONO);
+        }
         if igual(&ruta, &format!("/mouse.png?t={token}")) {
             return match crate::foto() {
                 Some(f) => responder(s, "200 OK", "image/png", &f),
@@ -80,7 +90,7 @@ fn atender(s: TcpStream, token: &str, visto: &AtomicU64) -> Option<()> {
             };
         }
         return if igual(&ruta, &format!("/?t={token}")) {
-            responder(s, "200 OK", "text/html; charset=utf-8", HTML.replace("__TOKEN__", token).as_bytes())
+            responder(s, "200 OK", "text/html; charset=utf-8", pagina(token).as_bytes())
         } else {
             responder(s, "403 Forbidden", "text/plain; charset=utf-8", "Abre la app desde el menú.".as_bytes())
         };
@@ -103,7 +113,7 @@ fn atender(s: TcpStream, token: &str, visto: &AtomicU64) -> Option<()> {
 fn accion(nombre: &str, d: &Value) -> Res<Value> {
     let numero = |k: &str| d[k].as_u64().and_then(|n| u32::try_from(n).ok()).ok_or("Datos no válidos");
     let cambio = match nombre {
-        "ping" => return Ok(json!({})),
+        "ping" => return Ok(json!({"conexion": protocolo::conectado().map(protocolo::conexion)})),
         "estado" => return protocolo::leer().map(|e| e.json()),
         "hz" => Cambio::Hz(numero("hz")?),
         "activo" => Cambio::Activo(numero("nivel")? as usize),

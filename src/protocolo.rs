@@ -216,8 +216,10 @@ impl Mouse {
     fn estado(&mut self) -> Res<Estado> {
         let perfil = self.perfil()?;
         let firmware = self.version(2)?;
-        let receptor = if self.pid == RECEPTOR { self.version(0).ok() } else { None };
         let bat = self.pedir(2, 0, 0x83, 2, &[])?;
+        // Usa el mismo comando que `firmware`: pedirlo después de la batería evita tomar por
+        // buena la respuesta anterior del mouse, que aún podría estar en el búfer.
+        let receptor = if self.pid == RECEPTOR { self.version(0).ok() } else { None };
         let cod = match self.pedir(2, 1, 0x80, 2, &[perfil])?[8] {
             16 => 1,
             c => c,
@@ -248,12 +250,14 @@ impl Mouse {
             Cambio::Dpi(niveles) => {
                 validar(niveles)?;
                 let p = self.perfil()?;
+                let antes = self.niveles(p)?;
                 let activo = self.activo(p)?;
                 let mut datos = vec![p, niveles.len() as u8];
                 datos.extend(niveles.iter().flatten().flat_map(|v| v.to_be_bytes()));
                 self.pedir(2, 1, 0x01, datos.len(), &datos)?;
-                if !(1..=niveles.len()).contains(&activo) {
-                    self.pedir(2, 1, 0x02, 2, &[p, 1])?;
+                let nuevo = seguir_activo(&antes, activo, niveles);
+                if nuevo != activo {
+                    self.pedir(2, 1, 0x02, 2, &[p, nuevo as u8])?;
                 }
             }
             Cambio::Activo(n) => {
@@ -276,6 +280,18 @@ pub enum Cambio {
     Activo(usize),
 }
 
+/// Nivel que debe quedar activo tras cambiar la lista: el mismo DPI, aunque cambie de posición.
+fn seguir_activo(antes: &[Nivel], activo: usize, nuevos: &[Nivel]) -> usize {
+    let i = activo.wrapping_sub(1);
+    match antes.get(i) {
+        Some(dpi) if nuevos.get(i) != Some(dpi) => {
+            nuevos.iter().position(|n| n == dpi).map(|k| k + 1)
+        }
+        _ => None,
+    }
+    .unwrap_or(if (1..=nuevos.len()).contains(&activo) { activo } else { 1 })
+}
+
 fn validar(niveles: &[Nivel]) -> Res<()> {
     if !(1..=MAX_NIVELES).contains(&niveles.len()) {
         return Err(format!("Debe haber entre 1 y {MAX_NIVELES} niveles de DPI."));
@@ -289,6 +305,11 @@ fn validar(niveles: &[Nivel]) -> Res<()> {
 }
 
 static TURNO: Mutex<()> = Mutex::new(());
+
+/// Conexión presente ahora mismo. Solo mira /sys: no habla con el mouse ni lo despierta.
+pub fn conectado() -> Option<u32> {
+    if SIMULADO.load(Ordering::Relaxed) { Some(RECEPTOR) } else { buscar().ok().map(|x| x.0) }
+}
 
 pub fn leer() -> Res<Estado> {
     let _turno = TURNO.lock().unwrap_or_else(|e| e.into_inner());
@@ -382,7 +403,7 @@ mod tests {
         }
         aplicar(&Cambio::Activo(6)).unwrap();
         let e = aplicar(&Cambio::Dpi(vec![[50, 50], [42000, 42000]])).unwrap();
-        assert_eq!((e.activo, e.niveles), (1, vec![[50, 50], [42000, 42000]]));
+        assert_eq!((e.activo, e.niveles), (2, vec![[50, 50], [42000, 42000]]));
         let antes = leer().unwrap();
         for malo in [
             Cambio::Hz(999),
@@ -396,6 +417,17 @@ mod tests {
         }
         assert_eq!(leer().unwrap(), antes);
         assert_eq!(hz_validos(CABLE), [125, 250, 500, 1000]);
+    }
+
+    #[test]
+    fn el_activo_sigue_a_su_dpi() {
+        let l = |v: &[u16]| v.iter().map(|&d| [d, d]).collect::<Vec<Nivel>>();
+        let antes = l(&[400, 800, 1600]);
+        assert_eq!(seguir_activo(&antes, 3, &l(&[800, 1600])), 2); // se quitó uno anterior
+        assert_eq!(seguir_activo(&antes, 2, &l(&[400, 900, 1600])), 2); // se editó el activo
+        assert_eq!(seguir_activo(&antes, 3, &l(&[400, 800])), 1); // se quitó el activo
+        assert_eq!(seguir_activo(&antes, 1, &antes), 1);
+        assert_eq!(seguir_activo(&antes, 0, &antes), 1);
     }
 
     #[test]

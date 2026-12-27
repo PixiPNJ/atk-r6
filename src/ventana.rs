@@ -19,6 +19,9 @@ const ACENTO: Color32 = Color32::from_rgb(0, 194, 255);
 const SOBRE_ACENTO: Color32 = Color32::from_rgb(3, 22, 32);
 const ERROR: Color32 = Color32::from_rgb(255, 128, 118);
 
+/// Se genera con: rsvg-convert -w 256 datos/ID.svg -o datos/ID.png
+const ICONO: &[u8] = include_bytes!("../datos/io.github.PixiPNJ.AtkR6.png");
+
 #[derive(Clone, Copy, PartialEq)]
 enum Seccion {
     Dpi,
@@ -39,15 +42,21 @@ struct App {
     aviso: Aviso,
     trabajando: bool,
     foto: Option<egui::TextureHandle>,
+    icono: Option<egui::TextureHandle>,
+    acerca: bool,
     ultimo: Instant,
+    revisado: Instant,
     tx: Sender<(bool, Res<Estado>)>,
     rx: Receiver<(bool, Res<Estado>)>,
 }
 
 pub fn abrir() -> Res<()> {
+    // Sin esto, eframe pone su propio logo en la barra de título.
+    let icono = eframe::icon_data::from_png_bytes(ICONO).map_err(|e| e.to_string())?;
     let opciones = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("ATTACK SHARK R6")
+            .with_title("AtkR6")
+            .with_icon(icono)
             .with_app_id("io.github.PixiPNJ.AtkR6")
             .with_inner_size([1040.0, 700.0])
             .with_min_inner_size([880.0, 620.0]),
@@ -71,8 +80,11 @@ impl App {
             niveles: vec![],
             aviso: Aviso::Nada,
             trabajando: false,
-            foto: cargar_foto(ctx),
+            foto: crate::foto().and_then(|f| textura(ctx, "mouse", &f)),
+            icono: textura(ctx, "icono", ICONO),
+            acerca: std::env::var("ATK_R6_SECCION").as_deref() == Ok("acerca"),
             ultimo: Instant::now(),
+            revisado: Instant::now(),
             tx,
             rx,
         };
@@ -113,8 +125,8 @@ impl App {
         self.ultimo = Instant::now();
         match r {
             Ok(e) => {
-                // Un cambio de Hz no debe borrar los DPI que se están editando.
-                if !(era_cambio && self.sin_guardar()) || e.niveles == self.niveles {
+                // No borrar los DPI que se están editando; para eso está "Deshacer".
+                if !self.sin_guardar() {
                     self.niveles = e.niveles.clone();
                 }
                 self.estado = Some(e);
@@ -140,6 +152,16 @@ impl App {
             } else {
                 ctx.request_repaint_after(espera - self.ultimo.elapsed());
             }
+        } else if let Some(e) = self.estado.as_ref().filter(|_| !self.trabajando) {
+            // Detectar si se desconectó o cambió entre cable y receptor.
+            let cada = Duration::from_secs(2);
+            if self.revisado.elapsed() >= cada {
+                self.revisado = Instant::now();
+                if protocolo::conectado() != Some(e.pid) {
+                    self.pedir(ctx, None);
+                }
+            }
+            ctx.request_repaint_after(cada);
         }
     }
 
@@ -149,6 +171,12 @@ impl App {
             .show_separator_line(false)
             .frame(Frame::new().fill(PANEL).inner_margin(egui::Margin::symmetric(24, 0)))
             .show(ui, |ui| self.barra(ui));
+        if self.acerca {
+            egui::CentralPanel::default()
+                .frame(Frame::new().fill(FONDO))
+                .show(ui, |ui| self.acerca_de(ui));
+            return;
+        }
         let Some(e) = self.estado.clone() else {
             egui::CentralPanel::default()
                 .frame(Frame::new().fill(FONDO))
@@ -183,6 +211,9 @@ impl App {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.add_enabled(!self.trabajando, Button::new("Actualizar")).clicked() {
                     self.pedir(ui.ctx(), None);
+                }
+                if ui.button(if self.acerca { "Volver" } else { "Acerca de" }).clicked() {
+                    self.acerca = !self.acerca;
                 }
                 if let Some(e) = &self.estado {
                     ui.add_space(12.0);
@@ -223,6 +254,34 @@ impl App {
         }
     }
 
+    fn acerca_de(&self, ui: &mut Ui) {
+        ui.add_space((ui.available_height() / 2.0 - 210.0).max(16.0));
+        ui.vertical_centered(|ui| {
+            ui.spacing_mut().item_spacing.y = 10.0;
+            if let Some(i) = &self.icono {
+                ui.image((i.id(), vec2(144.0, 144.0)));
+            }
+            ui.label(RichText::new("AtkR6").size(32.0).color(TEXTO));
+            ui.label(RichText::new(format!("Versión {}", crate::VERSION)).color(TENUE));
+            ui.add_space(6.0);
+            ui.label("Configurador para Linux del mouse ATTACK SHARK R6.");
+            ui.label(RichText::new("Proyecto no oficial, sin relación con ATTACK SHARK.").color(TENUE));
+            ui.add_space(6.0);
+            for (texto, url) in [
+                ("Código en GitHub", crate::REPO.to_owned()),
+                ("Informar de un problema", format!("{}/issues", crate::REPO)),
+            ] {
+                if ui.add_sized([230.0, 34.0], Button::new(texto)).on_hover_text(&url).clicked() {
+                    crate::abrir_enlace(&url);
+                }
+            }
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new("© 2026 PixiPNJ · Licencia MIT · Hecho con ayuda de Claude").size(13.5).color(TENUE),
+            );
+        });
+    }
+
     fn desconectado(&mut self, ui: &mut Ui) {
         let r = ui.max_rect();
         let mouse = Rect::from_center_size(r.center() - vec2(0.0, 70.0), vec2(170.0, 320.0));
@@ -251,7 +310,7 @@ impl App {
     /// Mitad superior: el valor principal y el dibujo del mouse.
     fn portada(&self, ui: &mut Ui, e: &Estado) {
         let r = ui.max_rect();
-        let dpi = self.niveles.get(e.activo.wrapping_sub(1)).map_or(0, |n| n[0]);
+        let dpi = e.niveles.get(e.activo.wrapping_sub(1)).map_or(0, |n| n[0]);
         let (valor, unidad, nota) = match self.seccion {
             Seccion::Dpi => (dpi.to_string(), "DPI", format!("Nivel {} en uso", e.activo)),
             Seccion::Hz => match e.hz {
@@ -297,17 +356,21 @@ impl App {
     fn titulo(&self, ui: &mut Ui, texto: &str, derecha: impl FnOnce(&mut Ui)) {
         ui.horizontal(|ui| {
             ui.set_height(34.0);
-            ui.label(RichText::new(texto).size(18.0));
-            ui.add_space(10.0);
-            match &self.aviso {
-                _ if self.trabajando => ui.label(RichText::new("Hablando con el mouse…").color(TENUE)),
-                Aviso::Nada => ui.label(""),
-                Aviso::Bien(m) => ui.label(RichText::new(*m).color(ACENTO)),
-                Aviso::Mal(m) => ui
-                    .add_sized([380.0, 20.0], egui::Label::new(RichText::new(m).color(ERROR)).truncate())
-                    .on_hover_text(m),
-            };
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), derecha);
+            // Primero los botones; el aviso se recorta al espacio que quede.
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                derecha(ui);
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.label(RichText::new(texto).size(18.0));
+                    ui.add_space(6.0);
+                    let (m, color) = match &self.aviso {
+                        _ if self.trabajando => ("Hablando con el mouse…", TENUE),
+                        Aviso::Nada => return,
+                        Aviso::Bien(m) => (*m, ACENTO),
+                        Aviso::Mal(m) => (m.as_str(), ERROR),
+                    };
+                    ui.add(egui::Label::new(RichText::new(m).color(color)).truncate()).on_hover_text(m);
+                });
+            });
         });
         ui.add_space(8.0);
     }
@@ -365,8 +428,8 @@ impl App {
                             usar = Some(i + 1);
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let b = ui.add_enabled(libre && total > 1, Button::new("Quitar").small());
-                            if b.clicked() {
+                            let b = ui.add_enabled(libre && total > 1, Button::new("×").small());
+                            if b.on_hover_text("Quitar nivel").clicked() {
                                 quitar = Some(i);
                             }
                         });
@@ -378,7 +441,7 @@ impl App {
             self.niveles.remove(i);
         }
         if agregar {
-            self.niveles.push([800, 800]);
+            self.niveles.push(nivel_nuevo(&self.niveles));
         }
         if deshacer {
             self.niveles = e.niveles.clone();
@@ -568,6 +631,13 @@ fn ajustar(v: f32) -> u16 {
     ((v / paso).round() * paso).clamp(DPI_MIN as f32, DPI_MAX as f32) as u16
 }
 
+/// Un DPI habitual que no esté en la lista, para que su punto no tape a otro.
+fn nivel_nuevo(n: &[Nivel]) -> Nivel {
+    let libre = |v: &u16| n.iter().all(|x| x[0] != *v);
+    let v = [800, 1600, 400, 3200, 6400, 12800].into_iter().find(libre).unwrap_or(800);
+    [v, v]
+}
+
 fn pila(p: &Painter, r: Rect, e: &Estado) {
     let caja = Rect::from_min_max(r.min, r.max - vec2(3.0, 0.0));
     p.rect_stroke(caja, 3, Stroke::new(1.2, TENUE), StrokeKind::Inside);
@@ -610,10 +680,10 @@ fn punto(r: Rect, u: f32, t: f32) -> Pos2 {
     pos2(r.center().x + u * silueta(t) * r.width() / 2.0, r.top() + y * r.height())
 }
 
-fn cargar_foto(ctx: &egui::Context) -> Option<egui::TextureHandle> {
-    let i = eframe::icon_data::from_png_bytes(&crate::foto()?).ok()?;
+fn textura(ctx: &egui::Context, nombre: &str, png: &[u8]) -> Option<egui::TextureHandle> {
+    let i = eframe::icon_data::from_png_bytes(png).ok()?;
     let img = egui::ColorImage::from_rgba_unmultiplied([i.width as usize, i.height as usize], &i.rgba);
-    Some(ctx.load_texture("mouse", img, egui::TextureOptions::LINEAR))
+    Some(ctx.load_texture(nombre, img, egui::TextureOptions::LINEAR))
 }
 
 fn halo(p: &Painter, r: Rect, brillo: f32) {
@@ -695,6 +765,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn icono_valido() {
+        let i = eframe::icon_data::from_png_bytes(ICONO).unwrap();
+        assert_eq!((i.width, i.height), (256, 256));
+    }
+
+    #[test]
     fn escala_dpi() {
         assert_eq!((fraccion(50), fraccion(42000)), (0.0, 1.0));
         assert_eq!(ajustar(824.0), 800);
@@ -716,7 +792,11 @@ mod tests {
         a.niveles.push([1600, 1600]);
         a.recibir(true, Ok(Estado { hz: Some(500), ..e.clone() }));
         assert_eq!(a.niveles.len(), 2);
-        a.recibir(false, Ok(e));
-        assert_eq!(a.niveles.len(), 1);
+        a.recibir(false, Ok(e.clone()));
+        assert_eq!(a.niveles.len(), 2);
+        a.niveles = e.niveles.clone(); // deshacer
+        a.recibir(false, Ok(Estado { niveles: vec![[400, 400]], ..e }));
+        assert_eq!(a.niveles, [[400, 400]]);
+        assert_eq!(nivel_nuevo(&[[800, 800], [1600, 1600]]), [400, 400]);
     }
 }

@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><title>ATTACK SHARK R6</title>
+<!doctype html><html lang="es"><meta charset="utf-8"><title>AtkR6</title><link rel="icon" type="image/svg+xml" href="/icono.svg?t=__TOKEN__">
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>
 :root{color-scheme:dark;--f:#0b0d10;--p:#14171c;--h:#20252d;--l:#2d333d;--t:#f2f4f7;--m:#96a0ae;--a:#00c2ff;--s:#031620;--e:#ff8076}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -30,11 +30,16 @@ nav button[aria-current]{background:var(--h);color:var(--t)}nav button[aria-curr
 #hz button{background:var(--f);border-color:var(--l);padding:14px 6px;font-size:24px;line-height:1.3}#hz small{display:block;font-size:13px;color:var(--m)}
 #hz button[aria-pressed=true]{background:var(--a);border-color:var(--a);color:var(--s)}#hz button[aria-pressed=true] small{color:inherit}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:10px 48px;margin:0 0 14px}dt{color:var(--m)}dd{margin:0}
-#cop{justify-self:center}#err{max-width:560px}#sin{flex:1;display:grid;place-content:center;text-align:center;padding:24px}
+#cop{justify-self:center}#err{max-width:560px}header button{white-space:nowrap}@media(max-width:480px){header button{padding-inline:8px!important}}#ac{flex:1;display:grid;justify-items:center;align-content:center;gap:10px;text-align:center;padding:24px}#ac img{width:144px}#ac h2{font-size:32px;font-weight:400}#ac p{margin:0;max-width:520px}#ac a{color:var(--a)}#ac .fila{justify-content:center;gap:20px;margin:10px 0}
+#sin{flex:1;display:grid;place-content:center;text-align:center;padding:24px}
 @media(max-width:760px){#cuerpo{display:block}nav{flex-direction:row;padding:12px;overflow:auto}nav button{padding:8px 14px;white-space:nowrap}header{gap:8px;padding:0 14px}h1 span{display:none}
 #portada{min-height:0;padding:16px 20px}#foto img,#foto svg{height:230px}#pista i:nth-of-type(even){display:none}}
 </style>
-<header><h1><span>ATTACK SHARK</span>R6</h1><span class="m" id="con"></span><span id="bat"></span><button id="re">Actualizar</button></header>
+<header><h1><span>ATTACK SHARK</span>R6</h1><span class="m" id="con"></span><span id="bat"></span><button id="bac">Acerca de</button><button id="re">Actualizar</button></header>
+<section id="ac" hidden><img src="/icono.svg?t=__TOKEN__" alt=""><h2>AtkR6</h2><p class="m">Versión __VERSION__</p>
+<p>Configurador para Linux del mouse ATTACK SHARK R6.</p><p class="m">Proyecto no oficial, sin relación con ATTACK SHARK.</p>
+<div class="fila"><a href="__REPO__" target="_blank" rel="noopener noreferrer">Código en GitHub</a><a href="__REPO__/issues" target="_blank" rel="noopener noreferrer">Informar de un problema</a></div>
+<p class="m">© 2026 PixiPNJ · Licencia MIT · Hecho con ayuda de Claude</p></section>
 <div id="sin"><p id="err" role="status">Buscando el mouse…</p><button id="cop" hidden>Copiar comando</button><p class="m" id="rein" hidden>Lo vuelvo a intentar cada pocos segundos.</p></div>
 <div id="cuerpo" hidden><nav><button data-s="dpi">Sensibilidad</button><button data-s="hz">Polling rate</button><button data-s="dis">Dispositivo</button></nav>
 <section id="portada"><div><div id="valor"></div><div class="m" id="nota"></div></div>
@@ -52,18 +57,18 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:10px 48px;margin:0 0 1
 <div id="v-dis"><dl id="dl"></dl><p id="fw"></p></div></section></div>
 <script>
 const T="__TOKEN__",$=i=>document.getElementById(i),MIN=50,MAX=42000,R=Math.log(MAX/MIN);
-let E=null,N=[],S="dpi",ocupado=false;
+let E=null,N=[],S="dpi",ocupado=false,acerca=false;
 const el=(t,p={},...h)=>{const e=Object.assign(document.createElement(t),p);e.append(...h);return e};
 const ajustar=v=>Math.min(MAX,Math.max(MIN,Math.round(v/50)*50||MIN)),pos=v=>Math.log(v/MIN)/R*100+"%";
 const sucio=()=>E&&JSON.stringify(N)!=JSON.stringify(E.niveles),ms=h=>String(1000/h).replace(".",",")+" ms";
 function msg(t,e){$("msg").textContent=t;$("msg").title=t;$("msg").className=e?"e":""}
 async function api(ruta,datos){if(ocupado)return;ocupado=true;if(datos)msg("Hablando con el mouse…");pintar();
  try{const r=await fetch("/api/"+ruta,{method:"POST",headers:{"X-Token":T},body:JSON.stringify(datos??{})});
-  const j=await r.json();if(j.error)throw Object.assign(Error(j.error),{orden:j.orden});const conservar=datos&&sucio();E=j;
-  if(!conservar||ruta=="dpi")N=j.niveles.map(x=>[...x]);msg(datos?"Guardado en el mouse":"")
+  const j=await r.json();if(j.error)throw Object.assign(Error(j.error),{orden:j.orden});const conservar=sucio();E=j;
+  if(!conservar)N=j.niveles.map(x=>[...x]);msg(datos?"Guardado en el mouse":"")
  }catch(e){const m=e instanceof TypeError?"La app se cerró. Ábrela de nuevo.":e.message;if(!datos){E=null;$("err").textContent=m;$("cop").hidden=!e.orden;$("cop").onclick=()=>navigator.clipboard.writeText(e.orden).then(()=>$("cop").textContent="Copiado");$("rein").hidden=false}msg(m,1)}
  ocupado=false;pintar()}
-function pintar(){$("cuerpo").hidden=!E;$("sin").hidden=!!E;$("re").disabled=ocupado;$("con").textContent=E?E.conexion:"";
+function pintar(){$("ac").hidden=!acerca;$("bac").textContent=acerca?"Volver":"Acerca de";$("cuerpo").hidden=acerca||!E;$("sin").hidden=acerca||!!E;$("re").disabled=ocupado;$("con").textContent=E?E.conexion:"";
  $("bat").textContent=E?`${E.bateria.porcentaje}%${E.bateria.cargando?" cargando":""}`:"";if(!E)return;
  document.querySelectorAll("nav button").forEach(b=>b.dataset.s==S?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
  for(const s of["dpi","hz","dis"])$("v-"+s).hidden=s!=S;$("bots").hidden=S!="dpi";
@@ -71,7 +76,7 @@ function pintar(){$("cuerpo").hidden=!E;$("sin").hidden=!!E;$("re").disabled=ocu
  $("mas").disabled=ocupado||N.length>=6;$("des").hidden=!sucio();$("ap").disabled=ocupado||!sucio();portada();
  $("pista").replaceChildren(...[50,100,200,400,800,1600,3200,6400,12800,25600,42000].map(v=>{const i=el("i",{textContent:v});i.style.left=pos(v);return i}),...N.map(punto));
  $("niveles").replaceChildren(...N.map((v,i)=>{const u=!sucio()&&i+1==E.activo,
-  n=el("input",{type:"number",min:MIN,max:MAX,step:50,value:v[0],disabled:ocupado,onchange:()=>{const x=ajustar(+n.value);N[i]=[x,x];pintar()}});n.setAttribute("aria-label",`DPI del nivel ${i+1}`);
+  n=el("input",{type:"number",min:MIN,max:MAX,step:50,value:v[0],disabled:ocupado,oninput:()=>{if(+n.value>0){const x=ajustar(+n.value);N[i]=[x,x];alDia()}},onchange:()=>n.value=N[i][0]});n.setAttribute("aria-label",`DPI del nivel ${i+1}`);
   return el("div",{className:"n"+(u?" u":"")},n,el("div",{},
    el("button",{textContent:u?"En uso":"Usar",disabled:ocupado||u||sucio(),title:sucio()?"Guarda los cambios primero":"",onclick:()=>api("activo",{nivel:i+1})}),
    el("button",{textContent:"Quitar",disabled:ocupado||N.length<2,onclick:()=>{N.splice(i,1);pintar()}})))}));
@@ -79,15 +84,20 @@ function pintar(){$("cuerpo").hidden=!E;$("sin").hidden=!!E;$("re").disabled=ocu
  $("hn").textContent=E.hz_validos.length<7?"Por cable el máximo es 1000 Hz. Con el receptor 2.4G llega a 8000 Hz.":"Más de 1000 Hz gasta más batería y exige más al procesador.";
  $("dl").replaceChildren(...[["Conexión",E.conexion],["Firmware del mouse",E.firmware],["Firmware del receptor",E.firmware_receptor??(E.hz_validos.length<7?"Conéctalo para leer su versión":"No se pudo leer")],["Perfil activo",E.perfil]].flatMap(([k,v])=>[el("dt",{textContent:k}),el("dd",{textContent:v})]));
  $("fw").textContent=E.firmware_receptor?`Las versiones del mouse y del receptor ${E.firmware_coincide?"":"no "}coinciden.`:"";$("fw").className=E.firmware_coincide?"m":""}
-function portada(){const[v,u,n]={dpi:[N[E.activo-1]?.[0]??0,"DPI",`Nivel ${E.activo} en uso`],hz:[E.hz??"—","Hz",E.hz?`Una lectura cada ${ms(E.hz)}`:"Valor desconocido"],
+// Actualiza sin recrear las tarjetas: así no se pierde el clic que saca el foco del campo.
+function alDia(){const s=sucio();$("des").hidden=!s;$("ap").disabled=ocupado||!s;
+ document.querySelectorAll("#pista b").forEach((b,i)=>{b.style.left=pos(N[i][0]);b.classList.toggle("u",!s&&i+1==E.activo)});
+ document.querySelectorAll("#niveles .n").forEach((c,i)=>{const u=!s&&i+1==E.activo,b=c.querySelector("button");c.classList.toggle("u",u);b.textContent=u?"En uso":"Usar";b.disabled=ocupado||u||s;b.title=s?"Guarda los cambios primero":""})}
+function portada(){const[v,u,n]={dpi:[E.niveles[E.activo-1]?.[0]??0,"DPI",`Nivel ${E.activo} en uso`],hz:[E.hz??"—","Hz",E.hz?`Una lectura cada ${ms(E.hz)}`:"Valor desconocido"],
  dis:[E.bateria.porcentaje,"%",E.bateria.cargando?"Batería, cargando":"Batería"]}[S];$("valor").replaceChildren(String(v),el("small",{textContent:u}));$("nota").textContent=n}
 function punto(v,i){const b=el("b",{textContent:i+1,className:!sucio()&&i+1==E.activo?"u":""});b.style.left=pos(v[0]);
  b.onpointerdown=e=>{if(ocupado)return;e.preventDefault();b.setPointerCapture(e.pointerId);const r=$("pista").getBoundingClientRect();
-  b.onpointermove=m=>{const f=Math.min(1,Math.max(0,(m.clientX-r.left)/r.width)),x=ajustar(MIN*Math.exp(R*f));N[i]=[x,x];b.style.left=pos(x);$("niveles").children[i].querySelector("input").value=x;portada()};
+  b.onpointermove=m=>{const f=Math.min(1,Math.max(0,(m.clientX-r.left)/r.width)),x=ajustar(MIN*Math.exp(R*f));N[i]=[x,x];$("niveles").children[i].querySelector("input").value=x;alDia()};
   b.onpointerup=b.onpointercancel=()=>{b.onpointermove=null;pintar()}};return b}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{S=b.dataset.s;pintar()});
-$("mas").onclick=()=>{N.push([800,800]);pintar()};$("des").onclick=()=>{N=E.niveles.map(x=>[...x]);pintar()};
-$("ap").onclick=()=>api("dpi",{niveles:N});$("re").onclick=()=>api("estado");
-setInterval(()=>fetch("/api/ping",{method:"POST",headers:{"X-Token":T}}).catch(()=>{}),20000);
+$("mas").onclick=()=>{const v=[800,1600,400,3200,6400,12800].find(v=>N.every(n=>n[0]!=v))??800;N.push([v,v]);pintar()};$("des").onclick=()=>{N=E.niveles.map(x=>[...x]);pintar()};
+$("ap").onclick=()=>api("dpi",{niveles:N});$("bac").onclick=()=>{acerca=!acerca;pintar()};$("re").onclick=()=>api("estado");
+// Mantiene viva la app y detecta si cambió la conexión.
+setInterval(()=>fetch("/api/ping",{method:"POST",headers:{"X-Token":T}}).then(r=>r.json()).then(j=>{if(E&&j.conexion!=E.conexion)api("estado")}).catch(()=>{}),3000);
 setInterval(()=>E||api("estado"),3000);api("estado");
 </script></html>

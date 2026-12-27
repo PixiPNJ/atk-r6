@@ -16,6 +16,20 @@ fn foto() -> Option<Vec<u8>> {
     std::fs::read(datos.join("atk-r6/mouse.png")).ok()
 }
 
+pub const REPO: &str = env!("CARGO_PKG_REPOSITORY");
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Abre un enlace en el navegador; dentro del Flatpak pasa por el portal.
+fn abrir_enlace(url: &str) -> bool {
+    match std::process::Command::new("xdg-open").arg(url).spawn() {
+        Ok(mut hijo) => {
+            std::thread::spawn(move || hijo.wait()); // para no dejar procesos zombis
+            true
+        }
+        Err(_) => false,
+    }
+}
+
 const AYUDA: &str = "\
 Configura el ATTACK SHARK R6 (cable o receptor 2.4G).
 
@@ -68,6 +82,10 @@ fn ejecutar(args: &[&str]) -> Res<()> {
             println!("{}", protocolo::orden_permiso());
             return Ok(());
         }
+        ["--version" | "-V"] => {
+            println!("atk-r6 {VERSION}");
+            return Ok(());
+        }
         ["-h" | "--help" | "ayuda"] => {
             println!("{AYUDA}");
             return Ok(());
@@ -82,6 +100,11 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     SIMULADO.store(args.iter().any(|a| a == "--simulado"), Ordering::Relaxed);
     let args: Vec<&str> = args.iter().map(String::as_str).filter(|a| *a != "--simulado").collect();
+    if !matches!(args[..], [] | ["web", ..]) {
+        // Que "atk-r6 estado | head" termine sin error. No sirve para la web: la cerraría.
+        // SAFETY: se cambia antes de crear ningún hilo.
+        unsafe { libc::signal(libc::SIGPIPE, libc::SIG_DFL) };
+    }
     match ejecutar(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

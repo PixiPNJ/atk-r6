@@ -17,6 +17,14 @@ mkdir -p "$datos/applications"
 sed "s|^Exec=atk-r6|Exec=\"$HOME/.local/bin/atk-r6\"|" "datos/$id.desktop" > "$datos/applications/$id.desktop"
 rm -f "$datos/applications/atk-r6.desktop" # nombre usado por versiones anteriores
 
+# Refrescar iconos y menú; si algo falla, solo tardarán más en verse.
+iconos="$datos/icons/hicolor"
+touch "$iconos"
+if [ -f "$iconos/icon-theme.cache" ] && command -v gtk-update-icon-cache >/dev/null; then
+    gtk-update-icon-cache -qtf "$iconos" || true
+fi
+if command -v kbuildsycoca6 >/dev/null; then kbuildsycoca6 >/dev/null 2>&1 || true; fi
+
 regla=/etc/udev/rules.d/60-atk-r6.rules
 if cmp -s datos/60-atk-r6.rules "$regla"; then
     echo "Listo. Abre AtkR6 en el menú."
