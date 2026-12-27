@@ -1,6 +1,6 @@
 [package]
 name = "atk-r6"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Configurador no oficial del ATTACK SHARK R6 para Linux"
 license = "MIT"

@@ -6,3 +6,4 @@
 /flatpak/repo
 *.flatpak
 *.tar.gz
+*.AppImage

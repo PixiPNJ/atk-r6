@@ -21,7 +21,8 @@ jobs:
           manifest-path: flatpak/io.github.PixiPNJ.AtkR6.yml
           cache-key: flatpak-${{ hashFiles('Cargo.lock', 'flatpak/*.yml') }}
   binario:
-    runs-on: ubuntu-latest
+    # Sistema fijo: usar una glibc antigua permite que funcione en más distros.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - run: rustup update stable --no-self-update && rustup default stable
@@ -31,10 +32,15 @@ jobs:
           mkdir atk-r6-linux
           cp -r target/release/atk-r6 instalar.sh datos LICENSE README.md atk-r6-linux/
           tar czf atk-r6-linux-x86_64.tar.gz atk-r6-linux
+      - run: |
+          appimage/compilar.sh
+          ./AtkR6-x86_64.AppImage --appimage-extract-and-run --simulado estado
       - uses: actions/upload-artifact@v4
         with:
           name: binario
-          path: atk-r6-linux-x86_64.tar.gz
+          path: |
+            atk-r6-linux-x86_64.tar.gz
+            AtkR6-x86_64.AppImage
   publicar:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [flatpak, binario]
@@ -48,7 +54,7 @@ jobs:
           merge-multiple: true
       - run: |
           find descargas -type f
-          gh release create "$GITHUB_REF_NAME" --generate-notes $(find descargas -name '*.flatpak' -o -name '*.tar.gz')
+          gh release create "$GITHUB_REF_NAME" --generate-notes $(find descargas -name '*.flatpak' -o -name '*.AppImage' -o -name '*.tar.gz')
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

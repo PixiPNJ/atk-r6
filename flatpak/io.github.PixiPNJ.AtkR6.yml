@@ -31,5 +31,5 @@ modules:
     sources:
       - type: dir
         path: ..
-        skip: [target, .git, flatpak, respaldo-python, atk-r6]
+        skip: [target, .git, flatpak, appimage, respaldo-python, atk-r6]
       - cargo-sources.json

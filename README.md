@@ -1,3 +1,5 @@
+<img src="datos/io.github.PixiPNJ.AtkR6.svg" width="96" alt="">
+
 # AtkR6
 
 Configurador **no oficial** del mouse ATTACK SHARK R6 para Linux: niveles de DPI, polling
@@ -29,9 +31,21 @@ The interface is in Spanish.*
 
 3. Desconecta y vuelve a conectar el mouse.
 
-### Sin Flatpak
+### AppImage
 
-Descarga `atk-r6-linux-x86_64.tar.gz`, descomprímelo y ejecuta `./instalar.sh`.
+Descarga `AtkR6-x86_64.AppImage`, dale permiso de ejecución y ábrelo. También necesita los pasos
+2 y 3 de arriba.
+
+```sh
+chmod +x AtkR6-x86_64.AppImage && ./AtkR6-x86_64.AppImage
+```
+
+Para tenerlo en el menú con su icono, puedes añadirlo con Gear Lever.
+
+### Instalador
+
+Descarga `atk-r6-linux-x86_64.tar.gz`, descomprímelo y ejecuta `./instalar.sh`. Instala también el
+permiso del mouse.
 
 ## Uso
 
@@ -60,6 +74,7 @@ Para ver una foto en vez del dibujo, guarda un PNG con fondo transparente en
 cargo test
 cargo run -- --simulado     # usa un mouse de prueba
 flatpak/compilar.sh         # compila e instala el Flatpak
+appimage/compilar.sh        # crea el AppImage (después de cargo build --release)
 ```
 
 Si cambia `Cargo.lock`, ejecuta `flatpak/generar_fuentes.py`. Para publicar una versión, sube una
