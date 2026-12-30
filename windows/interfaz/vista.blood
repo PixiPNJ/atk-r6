@@ -1,0 +1,483 @@
+/// Dibujo de la ventana. Mismos colores y secciones que la versión de Linux.
+namespace atkr6
+
+const FONDO: u32 = 0x0B0D10
+const PANEL: u32 = 0x14171C
+const ALTO: u32 = 0x20252D
+const LINEA: u32 = 0x2D333D
+const TEXTO: u32 = 0xF2F4F7
+const TENUE: u32 = 0x96A0AE
+const ACENTO: u32 = 0x00C2FF
+const SOBRE_ACENTO: u32 = 0x031620
+const ERROR: u32 = 0xFF8076
+
+const MENU: f32 = 200.0
+const MARGEN: f32 = 24.0
+const RADIO: f32 = 12.0
+
+fn color(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
+
+fn pt(x: f32) -> ui.Sizing { .Fixed { pt: x } }
+
+/// Texto de una línea: tamaño, cara (0 normal, 1 fina para cifras, 2 seminegrita) y color.
+fn escribir(mut v: ui.View<Msg>, key: str, t: str, tam: f32, cara: u8, c: u32) {
+    let st = v.style(ui.Style { font: ui.Font.sized(tam, cara), color: .Some(color(c)) })
+    v.text(key, t, st)
+}
+
+@derive(Copy, Eq) enum Tipo { Normal, Principal, Sutil }
+
+fn boton(mut v: ui.View<Msg>, key: str, t: str, tipo: Tipo, activo: bool, move m: Msg) {
+    let (fondo, encima, letra) = match tipo {
+        .Principal => (ACENTO, 0x4DD5FFu32, SOBRE_ACENTO)
+        .Normal => (ALTO, LINEA, TEXTO)
+        .Sutil => (PANEL, ALTO, TENUE)
+    }
+    let st = v.style(ui.Style {
+        pad: ui.Insets.xy(14.0, 8.0)
+        radius: 8.0
+        bg: .Some(color(fondo))
+        hover_bg: .Some(color(if activo { encima } else { fondo }))
+        color: .Some(color(letra))
+        font: ui.Font.sized(14.0, if tipo == .Principal { 2 } else { 0 })
+        opacity: if activo { 1.0 } else { 0.4 }
+        animate: true
+    })
+    if activo {
+        v.button_styled(key, t, st, move m)
+    } else {
+        v.row(key, ui.Box { w: .Hug, style: st }) { mut v => v.label(t) }
+        v.describe(ui.DISABLED, "")
+    }
+}
+
+pub fn dibujar(s: App, mut v: ui.View<Msg>) {
+    let raiz = v.style(ui.Style { bg: .Some(color(FONDO)) })
+    v.stack("raiz", ui.Box { w: .Fill, h: .Fill, style: raiz }) { mut v =>
+        v.col("todo", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+            barra(s, mut v)
+            v.row("medio", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                menu(s, mut v)
+                v.col("centro", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                    match s.seccion {
+                        .Ajustes => ajustes(s, mut v)
+                        .Acerca => acerca(s, mut v)
+                        _ => if s.r.conexion == 0 { desconectado(s, mut v) } else { mouse(s, mut v) }
+                    }
+                }
+            }
+        }
+        if s.preguntar { cierre(mut v) }
+    }
+}
+
+fn barra(s: App, mut v: ui.View<Msg>) {
+    let st = v.style(ui.Style { bg: .Some(color(PANEL)), pad: ui.Insets.xy(MARGEN, 0.0) })
+    v.row("barra", ui.Box { w: .Fill, h: pt(64.0), align: .Center, gap: 10.0, style: st }) { mut v =>
+        escribir(mut v, "marca", "ATTACK SHARK", 14.0, 0, TENUE)
+        escribir(mut v, "modelo", "R6", 20.0, 2, TEXTO)
+        v.space()
+        if s.r.conexion != 0 {
+            escribir(mut v, "conexion", if s.r.dormido == 1 { "En reposo" } else { s.conexion }, 14.0, 0, TENUE)
+            v.spacer("hueco", pt(6.0), pt(1.0))
+            pila(s, mut v)
+            escribir(mut v, "carga", "${s.r.bateria} %", 15.0, 2, if baja(s) { ERROR } else { TEXTO })
+            let queda = tiempo(s)
+            if !queda.is_empty() { escribir(mut v, "queda", queda, 13.0, 0, TENUE) }
+            v.spacer("hueco2", pt(6.0), pt(1.0))
+        }
+        boton(mut v, "releer", "Volver a leer", .Normal, s.r.trabajando == 0, .Leer)
+    }
+}
+
+fn baja(s: App) -> bool { s.r.bateria <= 20 && s.r.cargando == 0 }
+
+fn tiempo(s: App) -> str {
+    let m = s.r.minutos
+    if s.r.cargando == 1 { "cargando" }
+    else if m < 0 { "" }
+    else if m < 60 { "~$m min de uso" }
+    else { "~${m / 60} h de uso" }
+}
+
+fn pila(s: App, mut v: ui.View<Msg>) {
+    let c = if baja(s) { ERROR } else { ACENTO }
+    let lleno = 22.0 * std.num.clamp<f32>(s.r.bateria.to_f32() / 100.0, 0.06, 1.0)
+    v.row("pila", ui.Box { w: .Hug, h: .Hug, align: .Center, gap: 1.0 }) { mut v =>
+        v.decorative()
+        let marco = v.style(ui.Style { border_w: 1.2, border: .Some(color(if baja(s) { ERROR } else { TENUE })), radius: 4.0, pad: ui.Insets.all(3.0) })
+        v.row("marco", ui.Box { w: pt(28.0), h: pt(14.0), style: marco }) { mut v =>
+            let st = v.style(ui.Style { bg: .Some(color(c)), radius: 1.5 })
+            v.rect("nivel", ui.Box { w: pt(lleno), h: .Fill, style: st })
+        }
+        let polo = v.style(ui.Style { bg: .Some(color(TENUE)), radius: 1.0 })
+        v.rect("polo", ui.Box { w: pt(2.0), h: pt(6.0), style: polo })
+    }
+}
+
+fn menu(s: App, mut v: ui.View<Msg>) {
+    v.col("menu", ui.Box { w: pt(MENU), h: .Fill, gap: 4.0, pad: ui.Insets.all(16.0) }) { mut v =>
+        opcion(s, mut v, "dpi", "Sensibilidad", .Dpi)
+        opcion(s, mut v, "hz", "Polling rate", .Hz)
+        opcion(s, mut v, "disp", "Dispositivo", .Dispositivo)
+        opcion(s, mut v, "ajustes", "Ajustes", .Ajustes)
+        v.spacer("libre", .Fill, .Fill)
+        if s.r.actualizar == DISPONIBLE || s.r.actualizar == DESCARGANDO { novedad(s, mut v) }
+        opcion(s, mut v, "acerca", "Acerca de", .Acerca)
+    }
+}
+
+fn opcion(s: App, mut v: ui.View<Msg>, key: str, t: str, x: Seccion) {
+    let aqui = s.seccion == x
+    let st = v.style(ui.Style {
+        bg: .Some(color(if aqui { ALTO } else { FONDO }))
+        hover_bg: .Some(color(if aqui { ALTO } else { PANEL }))
+        radius: 8.0
+        animate: true
+    })
+    v.row(key, ui.Box { w: .Fill, h: pt(42.0), align: .Center, gap: 12.0, style: st }) { mut v =>
+        v.on_click(.Ir(x))
+        let m = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(ACENTO, if aqui { 1.0 } else { 0.0 })), radius: 2.0, animate: true })
+        v.rect("marca", ui.Box { w: pt(3.0), h: pt(20.0), style: m })
+        escribir(mut v, "t", t, 15.0, if aqui { 2 } else { 0 }, if aqui { TEXTO } else { TENUE })
+    }
+}
+
+/// Aviso de versión nueva, en la esquina del menú.
+fn novedad(s: App, mut v: ui.View<Msg>) {
+    let st = v.style(ui.Style { bg: .Some(color(PANEL)), border_w: 1.0, border: .Some(ui.Color.from_rgb(ACENTO, 0.5)), radius: RADIO, pad: ui.Insets.all(12.0), fade_enter: true })
+    v.col("novedad", ui.Box { w: .Fill, gap: 8.0, style: st }) { mut v =>
+        escribir(mut v, "t", "Versión ${s.nueva}", 14.0, 2, TEXTO)
+        if s.r.actualizar == DESCARGANDO {
+            escribir(mut v, "d", "Descargando… ${s.r.avance} %", 13.0, 0, TENUE)
+        } else {
+            escribir(mut v, "d", "Lista para instalar", 13.0, 0, TENUE)
+            boton(mut v, "si", "Actualizar", .Principal, true, .Actualizar(1))
+            boton(mut v, "no", "Posponer", .Normal, true, .Actualizar(2))
+        }
+    }
+}
+
+fn desconectado(s: App, mut v: ui.View<Msg>) {
+    v.col("sin", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, gap: 10.0 }) { mut v =>
+        let st = v.style(ui.Style { opacity: 0.45 })
+        v.image_styled("mouse", ui.Size.new(330.0, 330.0), s.imagen, st)
+        let (t, d) = if s.r.dormido == 1 {
+            ("El mouse está en reposo", "Muévelo y se conecta solo.")
+        } else if s.mensaje.is_empty() {
+            ("Buscando el mouse…", "")
+        } else {
+            ("No encuentro el R6", "Conéctalo por cable o con el receptor 2.4G. Por Bluetooth no se puede configurar.")
+        }
+        escribir(mut v, "t", t, 22.0, 2, TEXTO)
+        escribir(mut v, "d", d, 14.0, 0, TENUE)
+    }
+}
+
+fn mouse(s: App, mut v: ui.View<Msg>) {
+    let (valor, unidad, nota) = match s.seccion {
+        .Hz => ("${s.r.hz}", "Hz", if s.r.hz > 0 { "Una lectura cada ${intervalo(s.r.hz)}" } else { "Valor desconocido" })
+        .Dispositivo => ("${s.r.bateria}", "%", nota_bateria(s))
+        _ => ("${s.r.dpi((s.r.activo - 1).to_u64())}", "DPI", "Nivel ${s.r.activo} en uso")
+    }
+    v.row("portada", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets { left: 32.0, right: MARGEN } }) { mut v =>
+        v.col("cifra", ui.Box { w: .Fill, gap: 0.0 }) { mut v =>
+            v.row("valor", ui.Box { w: .Hug, align: .Baseline, gap: 10.0 }) { mut v =>
+                escribir(mut v, "n", valor, 92.0, 1, TEXTO)
+                escribir(mut v, "u", unidad, 24.0, 0, ACENTO)
+            }
+            escribir(mut v, "nota", nota, 16.0, 0, TENUE)
+        }
+        let lado = std.num.clamp<f32>(v.vp().h - 64.0 - 282.0, 240.0, 460.0)
+        let st = v.style(ui.Style { opacity: if s.r.trabajando == 1 { 0.6 } else { 1.0 }, animate: true })
+        v.image_styled("mouse", ui.Size.new(lado, lado), if s.seccion == .Dispositivo { s.tiburon } else { s.imagen }, st)
+    }
+    let st = v.style(ui.Style { bg: .Some(color(PANEL)), pad: ui.Insets.all(MARGEN), radii: .Some(ui.CornerRadii { tl: 18.0 }) })
+    v.col("controles", ui.Box { w: .Fill, h: pt(282.0), gap: 14.0, style: st }) { mut v =>
+        match s.seccion {
+            .Hz => hz(s, mut v)
+            .Dispositivo => dispositivo(s, mut v)
+            _ => dpi(s, mut v)
+        }
+    }
+}
+
+fn nota_bateria(s: App) -> str {
+    if s.r.cargando == 1 { return "Batería, cargando" }
+    if s.r.minutos < 0 { return "Batería. El tiempo restante aparece tras usarlo un rato" }
+    "Batería. Quedan ${tiempo(s)}"
+}
+
+fn intervalo(hz: i32) -> str {
+    match hz { 125 => "8 ms", 250 => "4 ms", 500 => "2 ms", 1000 => "1 ms", 2000 => "0,5 ms", 4000 => "0,25 ms", 8000 => "0,125 ms", _ => "" }
+}
+
+/// Título de la sección con el aviso del último cambio.
+fn titulo(s: App, mut v: ui.View<Msg>, t: str) {
+    escribir(mut v, "titulo", t, 18.0, 2, TEXTO)
+    if s.r.trabajando == 1 {
+        escribir(mut v, "aviso", "Hablando con el mouse…", 14.0, 0, TENUE)
+    } else {
+        escribir(mut v, "aviso", s.mensaje, 14.0, 0, if s.r.fallo == 1 { ERROR } else { ACENTO })
+    }
+}
+
+fn dpi(s: App, mut v: ui.View<Msg>) {
+    let sucio = s.sucio()
+    let libre = s.libre()
+    v.row("cabeza", ui.Box { w: .Fill, h: pt(36.0), align: .Center, gap: 10.0 }) { mut v =>
+        titulo(s, mut v, "Niveles de DPI")
+        v.space()
+        boton(mut v, "agregar", "Agregar nivel", .Normal, libre && s.niveles.len() < MAX_NIVELES, .Agregar)
+        if sucio { boton(mut v, "deshacer", "Deshacer", .Normal, libre, .Deshacer) }
+        boton(mut v, "guardar", "Guardar", .Principal, libre && sucio, .Guardar)
+    }
+    pista(s, mut v, sucio)
+    let ancho = (v.vp().w - MENU - 2.0 * MARGEN - 50.0) / 6.0
+    v.row("tarjetas", ui.Box { w: .Fill, gap: 10.0 }) { mut v =>
+        for i in 0..s.niveles.len() { tarjeta(s, mut v, i, ancho, sucio) }
+    }
+}
+
+const PUNTO: f32 = 24.0
+
+/// Escala logarítmica con un punto arrastrable por nivel.
+fn pista(s: App, mut v: ui.View<Msg>, sucio: bool) {
+    let ancho = v.vp().w - MENU - 2.0 * MARGEN
+    let largo = ancho - 28.0
+    v.stack("pista", ui.Box { w: pt(ancho), h: pt(60.0) }) { mut v =>
+        v.rect("zona", ui.Box { w: .Fill, h: .Fill })
+        v.describe_label("Escala de DPI")
+        if s.libre() {
+            v.on_drag { e =>
+                let f = (e.x - e.rect.x - 14.0) / (e.rect.w - 28.0)
+                match e.kind {
+                    .Start => .Some(.Agarrar(f, 16.0 / (e.rect.w - 28.0)))
+                    .Move => .Some(.Mover(f))
+                    _ => .Some(.Soltar)
+                }
+            }
+        }
+        v.col("dibujo", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: 14.0, top: 14.0 } }) { mut v =>
+            v.decorative()
+            let st = v.style(ui.Style { bg: .Some(color(LINEA)), radius: 2.0 })
+            v.rect("linea", ui.Box { w: pt(largo), h: pt(4.0), style: st })
+        }
+        let marcas = [50i32, 100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 42000]
+        for i in 0..marcas.len() {
+            // La última queda muy cerca de 25600; las etiquetas se centran en su punto.
+            let x = 14.0 + largo * fraccion(marcas[i]) - 30.0
+            v.row_at("marca", i, ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: std.num.max<f32>(x, 0.0), top: 34.0 } }) { mut v =>
+                v.decorative()
+                let st = v.style(ui.Style { font: ui.Font.aligned(12.0, 0, .Center), color: .Some(color(TENUE)), text_align: .Some(.Center) })
+                v.row("c", ui.Box { w: pt(if x < 0.0 { 60.0 + 2.0 * x } else { 60.0 }), justify: .Center }) { mut v => v.text("n", "${marcas[i]}", st) }
+            }
+        }
+        for i in 0..s.niveles.len() {
+            let x = 14.0 + largo * fraccion(s.niveles[i]) - PUNTO / 2.0
+            let uso = !sucio && i.to_i32() + 1 == s.r.activo
+            v.row_at("punto", i, ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: x, top: 16.0 - PUNTO / 2.0 } }) { mut v =>
+                v.decorative()
+                let st = v.style(ui.Style {
+                    bg: .Some(color(if uso { ACENTO } else { ALTO }))
+                    border_w: 1.5
+                    border: .Some(color(if uso { ACENTO } else { TENUE }))
+                    corners: .Circle
+                    scale: if s.agarrado == .Some(i) { 1.2 } else { 1.0 }
+                    animate: true
+                })
+                v.row("c", ui.Box { w: pt(PUNTO), h: pt(PUNTO), align: .Center, justify: .Center, style: st }) { mut v =>
+                    escribir(mut v, "n", "${i + 1}", 12.0, 2, if uso { SOBRE_ACENTO } else { TEXTO })
+                }
+            }
+        }
+    }
+}
+
+fn tarjeta(s: App, mut v: ui.View<Msg>, i: u64, ancho: f32, sucio: bool) {
+    let uso = !sucio && i.to_i32() + 1 == s.r.activo
+    let libre = s.libre()
+    let st = v.style(ui.Style { bg: .Some(color(FONDO)), border_w: 1.0, border: .Some(color(if uso { ACENTO } else { LINEA })), radius: RADIO, pad: ui.Insets.all(8.0), animate: true })
+    v.col_ix(i, ui.Box { w: pt(ancho), gap: 6.0, style: st }) { mut v =>
+        let campo = v.style(ui.Style { bg: .Some(color(ALTO)), radius: 7.0, color: .Some(color(TEXTO)), pad: ui.Insets.xy(10.0, 0.0) })
+        v.field("dpi", "DPI del nivel ${i + 1}", s.campos[i], ui.FieldSpec { h: pt(36.0), font: .Some(ui.Font.sized(19.0, 0)), style: campo }) { move t => .Escribir(i, move t) }
+        v.row("pie", ui.Box { w: .Fill, h: pt(28.0), align: .Center }) { mut v =>
+            if uso {
+                escribir(mut v, "uso", "En uso", 13.0, 2, ACENTO)
+            } else {
+                mini(mut v, "usar", "Usar", libre && !sucio, .Usar(i))
+            }
+            v.space()
+            mini(mut v, "quitar", "×", libre && s.niveles.len() > 1, .Quitar(i))
+        }
+    }
+}
+
+fn mini(mut v: ui.View<Msg>, key: str, t: str, activo: bool, move m: Msg) {
+    let st = v.style(ui.Style {
+        pad: ui.Insets.xy(8.0, 4.0)
+        radius: 6.0
+        bg: .Some(color(FONDO))
+        hover_bg: .Some(color(ALTO))
+        color: .Some(color(TEXTO))
+        font: ui.Font.sized(13.0, 0)
+        opacity: if activo { 1.0 } else { 0.35 }
+    })
+    if activo { v.button_styled(key, t, st, move m) } else {
+        v.text(key, t, st)
+        v.describe(ui.DISABLED, "")
+    }
+}
+
+fn hz(s: App, mut v: ui.View<Msg>) {
+    v.row("cabeza", ui.Box { w: .Fill, h: pt(36.0), align: .Center, gap: 10.0 }) { mut v =>
+        titulo(s, mut v, "Lecturas por segundo")
+        v.space()
+        boton(mut v, "medir", if s.r.midiendo == 1 { "Midiendo…" } else { "Comprobar" }, .Normal, s.r.midiendo == 0 && s.libre(), .Medir)
+    }
+    v.row("opciones", ui.Box { w: .Fill, gap: 10.0 }) { mut v =>
+        let todos = [125i32, 250, 500, 1000, 2000, 4000, 8000]
+        for i in 0..todos.len() {
+            let h = todos[i]
+            if h <= s.r.hz_maximo {
+                let aqui = h == s.r.hz
+                let st = v.style(ui.Style {
+                    bg: .Some(color(if aqui { ACENTO } else { FONDO }))
+                    hover_bg: .Some(color(if aqui { ACENTO } else { ALTO }))
+                    border_w: 1.0
+                    border: .Some(color(if aqui { ACENTO } else { LINEA }))
+                    radius: RADIO
+                    animate: true
+                })
+                v.col_ix(i, ui.Box { w: .Fill, h: pt(88.0), max_w: 150.0, align: .Center, justify: .Center, gap: 2.0, style: st }) { mut v =>
+                    if !aqui && s.libre() { v.on_click(.PonerHz(h)) }
+                    escribir(mut v, "n", "$h", 24.0, 2, if aqui { SOBRE_ACENTO } else { TEXTO })
+                    escribir(mut v, "ms", intervalo(h), 13.0, 0, if aqui { SOBRE_ACENTO } else { TENUE })
+                }
+            }
+        }
+    }
+    escribir(mut v, "nota", if s.r.conexion == 1 {
+        "Por cable el máximo es 1000 Hz. Con el receptor 2.4G llega a 8000 Hz."
+    } else {
+        "Más de 1000 Hz gasta más batería y exige más al procesador."
+    }, 14.0, 0, TENUE)
+    let (medida, bien) = s.r.medicion()
+    if !medida.is_empty() { escribir(mut v, "medida", medida, 15.0, 2, if bien { ACENTO } else { ERROR }) }
+}
+
+fn dispositivo(s: App, mut v: ui.View<Msg>) {
+    v.row("cabeza", ui.Box { w: .Fill, h: pt(36.0), align: .Center, gap: 10.0 }) { mut v => titulo(s, mut v, "Conexión y firmware") }
+    dato(mut v, "con", "Conexión", s.conexion)
+    dato(mut v, "fw", "Firmware del mouse", s.firmware)
+    let sin = if s.r.conexion == 1 { "Conéctalo para leer su versión" } else { "No se pudo leer" }
+    dato(mut v, "rec", "Firmware del receptor", if s.receptor.is_empty() { sin } else { s.receptor })
+    dato(mut v, "per", "Perfil activo", "${s.r.perfil}")
+    if !s.receptor.is_empty() {
+        if s.r.coincide == 1 {
+            escribir(mut v, "ok", "Las versiones del mouse y del receptor coinciden.", 14.0, 0, TENUE)
+        } else {
+            escribir(mut v, "ok", "Las versiones del mouse y del receptor no coinciden.", 14.0, 0, ERROR)
+        }
+    }
+}
+
+fn dato(mut v: ui.View<Msg>, key: str, k: str, x: str) {
+    v.row(key, ui.Box { w: .Fill }) { mut v =>
+        v.row("k", ui.Box { w: pt(220.0) }) { mut v => escribir(mut v, "t", k, 15.0, 0, TENUE) }
+        escribir(mut v, "x", x, 15.0, 0, TEXTO)
+    }
+}
+
+fn ajustes(s: App, mut v: ui.View<Msg>) {
+    v.col("ajustes", ui.Box { w: .Fill, h: .Fill, gap: 12.0, max_w: 720.0, pad: ui.Insets.all(32.0) }) { mut v =>
+        escribir(mut v, "titulo", "Ajustes", 26.0, 2, TEXTO)
+        v.spacer("h", pt(1.0), pt(4.0))
+        ajuste(mut v, "bandeja", "Seguir junto al reloj al cerrar", "Al pulsar la X, la app se oculta y el icono muestra la batería. Desactivado, te pregunta qué hacer.", s.bandeja, 0)
+        ajuste(mut v, "arranque", "Iniciar con Windows", "Se abre oculta, junto al reloj.", s.arranque, 1)
+        ajuste(mut v, "buscar", "Avisar si hay una versión nueva", "Consulta GitHub al abrir la app y una vez al día. No envía datos tuyos.", s.buscar, 2)
+        if s.fallo_ajuste { escribir(mut v, "fallo", "No se pudo guardar el ajuste.", 14.0, 0, ERROR) }
+        v.spacer("h2", pt(1.0), pt(8.0))
+        version(s, mut v)
+    }
+}
+
+fn ajuste(mut v: ui.View<Msg>, key: str, t: str, d: str, si: bool, n: i32) {
+    let st = v.style(ui.Style { bg: .Some(color(PANEL)), hover_bg: .Some(color(0x181C22)), radius: RADIO, pad: ui.Insets.xy(18.0, 14.0) })
+    v.row(key, ui.Box { w: .Fill, align: .Center, gap: 16.0, style: st }) { mut v =>
+        v.on_click(.Ajuste(n))
+        v.describe_label(t)
+        v.describe_switch(si)
+        v.col("t", ui.Box { w: .Fill, gap: 3.0 }) { mut v =>
+            escribir(mut v, "a", t, 15.0, 2, TEXTO)
+            escribir(mut v, "b", d, 13.0, 0, TENUE)
+        }
+        let riel = v.style(ui.Style { bg: .Some(color(if si { ACENTO } else { LINEA })), corners: .Capsule, pad: ui.Insets { left: if si { 21.0 } else { 3.0 }, top: 3.0 }, animate: true })
+        v.row("riel", ui.Box { w: pt(42.0), h: pt(24.0), style: riel }) { mut v =>
+            let bola = v.style(ui.Style { bg: .Some(color(if si { SOBRE_ACENTO } else { TENUE })), corners: .Circle, animate: true })
+            v.rect("bola", ui.Box { w: pt(18.0), h: pt(18.0), style: bola })
+        }
+    }
+}
+
+fn version(s: App, mut v: ui.View<Msg>) {
+    let f = s.r.actualizar
+    let hay = !s.nueva.is_empty() && f != DESCARGANDO && f != LISTA
+    let nota = if f == BUSCANDO { "Buscando…" }
+        else if f == DESCARGANDO { "Descargando la versión ${s.nueva}… ${s.r.avance} %" }
+        else if f == LISTA { "Instalando…" }
+        else if f == FALLO { s.aviso_version }
+        else if hay { "Hay una versión nueva: ${s.nueva}" }
+        else if f == AL_DIA { "Ya tienes la última versión." }
+        else { "" }
+    v.row("version", ui.Box { w: .Fill, h: pt(36.0), align: .Center, gap: 12.0 }) { mut v =>
+        escribir(mut v, "v", "AtkR6 ${s.version}", 15.0, 0, TEXTO)
+        escribir(mut v, "n", nota, 14.0, 0, if f == FALLO { ERROR } else { TENUE })
+        v.space()
+        if hay {
+            boton(mut v, "ya", "Actualizar", .Principal, true, .Actualizar(1))
+        } else {
+            boton(mut v, "buscar", "Buscar actualizaciones", .Normal, f != BUSCANDO && f != DESCARGANDO && f != LISTA, .Actualizar(0))
+        }
+    }
+}
+
+fn acerca(s: App, mut v: ui.View<Msg>) {
+    v.col("acerca", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, gap: 10.0 }) { mut v =>
+        v.image("mouse", ui.Size.new(230.0, 230.0), s.imagen)
+        escribir(mut v, "n", "AtkR6", 32.0, 2, TEXTO)
+        escribir(mut v, "v", "Versión ${s.version}", 14.0, 0, TENUE)
+        v.spacer("h", pt(1.0), pt(6.0))
+        escribir(mut v, "a", "Configurador para Windows del mouse ATTACK SHARK R6.", 15.0, 0, TEXTO)
+        escribir(mut v, "b", "Proyecto no oficial, sin relación con ATTACK SHARK.", 14.0, 0, TENUE)
+        v.spacer("h2", pt(1.0), pt(6.0))
+        v.row("enlaces", ui.Box { w: .Hug, gap: 10.0 }) { mut v =>
+            boton(mut v, "git", "Código en GitHub", .Normal, true, .Enlace(0))
+            boton(mut v, "error", "Informar de un problema", .Normal, true, .Enlace(1))
+        }
+        v.spacer("h3", pt(1.0), pt(6.0))
+        escribir(mut v, "c", "© 2026 PixiPNJ · Licencia MIT · Hecho con ayuda de Claude", 13.0, 0, TENUE)
+    }
+}
+
+/// Pregunta al pulsar la X. «Dejar junto al reloj» se recuerda; cerrar del todo, no.
+fn cierre(mut v: ui.View<Msg>) {
+    let velo = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x000000, 0.6)), overlay: true, fade_enter: true })
+    v.col("velo", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, style: velo }) { mut v =>
+        let st = v.style(ui.Style { bg: .Some(color(PANEL)), border_w: 1.0, border: .Some(color(LINEA)), radius: 16.0, pad: ui.Insets.all(26.0), shadow_blur: 40.0, shadow_dy: 12.0, shadow_alpha: 0.5 })
+        v.col("cuadro", ui.Box { w: pt(500.0), gap: 12.0, style: st }) { mut v =>
+            v.describe_dialog()
+            escribir(mut v, "t", "¿Dejar AtkR6 junto al reloj?", 20.0, 2, TEXTO)
+            escribir(mut v, "d", "Seguirá abajo, junto a la hora, con el nivel de batería a la vista.", 14.0, 0, TENUE)
+            escribir(mut v, "e", "Lo recordaré; puedes cambiarlo en Ajustes.", 14.0, 0, TENUE)
+            v.spacer("h", pt(1.0), pt(8.0))
+            v.row("botones", ui.Box { w: .Fill, gap: 10.0 }) { mut v =>
+                boton(mut v, "abajo", "Dejar junto al reloj", .Principal, true, .ABandeja)
+                boton(mut v, "todo", "Cerrar del todo", .Normal, true, .CerrarTodo)
+                v.space()
+                boton(mut v, "no", "Cancelar", .Sutil, true, .Volver)
+            }
+        }
+    }
+    v.on_key(.Escape, ui.Mods {}, .Volver)
+}

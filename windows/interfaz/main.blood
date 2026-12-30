@@ -1,0 +1,68 @@
+/// Ventana de AtkR6 para Windows. La app sigue viva sin ventana, junto al reloj.
+namespace atkr6
+
+const LADO: u64 = 840
+const LADO_TIBURON: u64 = 600
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, Nucleo } {
+        let modo = Nucleo.iniciar()
+        if modo == 2 { return 0 }
+        let s = App.nueva_app(modo == 0)
+        let r = ui.app.Runner.open<ui.app.Main, Msg>()
+        defer r.close()
+        defer Nucleo.terminar()
+        r.set_quit_policy(.Explicit)
+        r.font(1, "Segoe UI Variable Display", 5)
+        r.font(2, "Segoe UI", 2)
+        let abierta = false
+        let carga: i32 = -2
+        while r.next(mut s, ventana, { _w, s, mut v => dibujar(s, mut v) }, { mut s, move m, mut c => al(mut s, move m, mut c) }) {
+            // Cada ventana nueva necesita su copia de la imagen.
+            let ahora = r.is_open(ui.app.MAIN)
+            if ahora && !abierta {
+                s.tiburon = ui.ImageId.none()
+                let px = Vec.filled<u8>(LADO * LADO * 4, 0)
+                if Nucleo.imagen(mut px, LADO.to_i32(), LADO.to_i32()) == 1 {
+                    let id = ui.ImageId.none()
+                    let _ = r.with_window(ui.app.MAIN) { mut w => id = w.upload_image(px, LADO, LADO) }
+                    s.imagen = id
+                    r.invalidate(ui.app.MAIN)
+                }
+            }
+            // El tiburón se vuelve a dibujar cuando cambia la batería.
+            if ahora && s.r.conexion != 0 && (s.tiburon.is_none() || carga != s.r.carga()) {
+                let px = Vec.filled<u8>(LADO_TIBURON * LADO_TIBURON * 4, 0)
+                if Nucleo.tiburon(mut px, LADO_TIBURON.to_i32()) == 1 {
+                    let id = ui.ImageId.none()
+                    let vieja = s.tiburon
+                    let nueva = s.tiburon.is_none()
+                    let _ = r.with_window(ui.app.MAIN) { mut w =>
+                        id = if nueva { w.upload_image(px, LADO_TIBURON, LADO_TIBURON) } else { w.replace_image(vieja, px, LADO_TIBURON, LADO_TIBURON) }
+                    }
+                    s.tiburon = id
+                    carga = s.r.carga()
+                    r.invalidate(ui.app.MAIN)
+                }
+            }
+            abierta = ahora
+        }
+    }
+    0
+}
+
+fn ventana(s: App, mut sh: ui.app.Shell<ui.app.Main, Msg>) {
+    if s.visible {
+        sh.window_with(ui.app.MAIN, "AtkR6", ui.app.WindowSpec {
+            kind: .Standard {
+                initial_size: ui.Size.new(1040.0, 700.0)
+                min: .Some(ui.Size.new(900.0, 640.0))
+                close: .Ask
+            }
+            capacity: 512
+        })
+        sh.on_close(.PedirCierre)
+    }
+    sh.every("tic", std.time.millis(200), .Tic)
+    sh.on_quit(.CerrarTodo)
+}

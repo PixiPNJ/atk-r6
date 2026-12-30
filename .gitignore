@@ -7,3 +7,8 @@
 *.flatpak
 *.tar.gz
 *.AppImage
+/windows/*/target
+/windows/interfaz/lib
+/windows/interfaz/*.exe
+/windows/interfaz/*.dll
+/windows/salida
