@@ -2,10 +2,10 @@
 
 # AtkR6
 
-Configurador **no oficial** del mouse ATTACK SHARK R6 para Linux: niveles de DPI, polling
+Configurador **no oficial** del mouse ATTACK SHARK R6 para Linux y Windows: niveles de DPI, polling
 rate, batería y versión de firmware. Funciona por cable o con el receptor 2.4G.
 
-*Unofficial Linux configurator for the ATTACK SHARK R6 mouse (DPI stages and polling rate).
+*Unofficial Linux and Windows configurator for the ATTACK SHARK R6 mouse (DPI stages and polling rate).
 The interface is in Spanish.*
 
 ![Ventana de AtkR6](capturas/dpi.png)
@@ -15,11 +15,23 @@ The interface is in Spanish.*
 
 ## Requisitos
 
-Una distro **actual** de 64 bits (x86_64). El AppImage y el instalador se compilan en Ubuntu 26.04 y
+**Windows:** 10 u 11 de 64 bits (x86_64).
+
+**Linux:** una distro **actual** de 64 bits (x86_64). El AppImage y el instalador se compilan en Ubuntu 26.04 y
 necesitan esa versión o una equivalente en adelante, como Fedora 44 o Bazzite al día. No hay soporte
 para sistemas más antiguos.
 
 ## Instalar
+
+### Windows
+
+Descarga `AtkR6-windows-x86_64.exe` desde [Releases](https://github.com/PixiPNJ/atk-r6/releases) y ábrelo.
+Se instala solo para tu usuario, sin permisos de administrador. Como no está firmado, Windows puede avisar
+de que no conoce al editor.
+
+Junto al reloj queda el tiburón sosteniendo la batería, que se pone roja desde el 20 %. En Polling rate, «Comprobar»
+cuenta las lecturas por segundo que llegan de verdad del mouse. La app consulta GitHub al abrirse y una vez al
+día para avisar de versiones nuevas; se puede desactivar en Ajustes.
 
 ### Flatpak
 
@@ -67,7 +79,7 @@ atk-r6 nivel 2
 Con Flatpak, cambia `atk-r6` por `flatpak run io.github.PixiPNJ.AtkR6`.
 
 Para ver una foto en vez del dibujo, guarda un PNG con fondo transparente en
-`~/.local/share/atk-r6/mouse.png` (Flatpak: `~/.var/app/io.github.PixiPNJ.AtkR6/data/atk-r6/mouse.png`).
+`~/.local/share/atk-r6/mouse.png` (Windows: `%APPDATA%\AtkR6\mouse.png`; Flatpak: `~/.var/app/io.github.PixiPNJ.AtkR6/data/atk-r6/mouse.png`).
 
 ## Permisos del Flatpak
 
@@ -81,6 +93,15 @@ cargo test
 cargo run -- --simulado     # usa un mouse de prueba
 flatpak/compilar.sh         # compila e instala el Flatpak
 appimage/compilar.sh        # crea el AppImage (después de cargo build --release)
+```
+
+La versión de Windows está en `windows/`: la interfaz en [Blood](https://blood-lang.org) (`interfaz`), y el mouse, la
+bandeja, los ajustes y las actualizaciones en Rust (`nucleo`). El protocolo (`src/protocolo.rs`) es el mismo para
+ambos sistemas. Para compilarla, con Rust, Blood 0.0.26, Clang 16+ y Visual Studio Build Tools:
+
+```powershell
+windows\compilar.ps1               # deja el instalador en windows\salida
+windows\interfaz\AtkR6.exe --simulado
 ```
 
 Si cambia `Cargo.lock`, ejecuta `flatpak/generar_fuentes.py`. Para publicar una versión, sube una

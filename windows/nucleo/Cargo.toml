@@ -1,0 +1,39 @@
+[package]
+name = "atk-r6-nucleo"
+version = "0.1.2"
+edition = "2024"
+description = "Parte en Rust de AtkR6 para Windows: mouse, bandeja, ajustes y actualizaciones"
+license = "MIT"
+repository = "https://github.com/PixiPNJ/atk-r6"
+
+[lib]
+name = "atk_r6_nucleo"
+crate-type = ["cdylib"]
+
+[dependencies]
+png = "0.18"
+serde_json = "1"
+sha2 = "0.10"
+windows-sys = { version = "0.61", features = [
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_HumanInterfaceDevice",
+    "Win32_Devices_Properties",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Input",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+strip = true
+lto = "thin"
+
+[workspace]

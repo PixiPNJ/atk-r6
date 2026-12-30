@@ -1,0 +1,24 @@
+Package {
+    name: "atkr6"
+    version: "0.1.2"
+    entry: "atkr6.main"
+    toolchain: "0.0.26"
+    deps: [
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
+    ]
+    ffi: Ffi {
+        symbols: ["atk_*"]
+        windows: Link {
+            libs: ["atk_r6_nucleo.dll"]
+            lib_dirs: ["lib"]
+            ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"]
+        }
+    }
+    windows: Windows {
+        icon: "icono.ico"
+        product: "AtkR6"
+        description: "AtkR6"
+        copyright: "© 2026 PixiPNJ"
+    }
+}

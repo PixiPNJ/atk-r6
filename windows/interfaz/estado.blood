@@ -1,0 +1,233 @@
+/// Estado de la ventana y qué hace cada acción.
+namespace atkr6
+
+pub const DPI_MIN: i32 = 50
+pub const DPI_MAX: i32 = 42000
+pub const MAX_NIVELES: u64 = 6
+
+@derive(Copy, Eq)
+pub enum Seccion { Dpi, Hz, Dispositivo, Ajustes, Acerca }
+
+/// Fases de actualización; mismos valores que en actualizar.rs.
+pub const BUSCANDO: i32 = 1
+pub const DISPONIBLE: i32 = 2
+pub const DESCARGANDO: i32 = 3
+pub const FALLO: i32 = 4
+pub const AL_DIA: i32 = 5
+pub const LISTA: i32 = 6
+
+pub enum Msg {
+    Tic
+    PedirCierre
+    ABandeja
+    CerrarTodo
+    Volver
+    Ir(Seccion)
+    Escribir(u64, str)
+    Agarrar(f32, f32)
+    Mover(f32)
+    Soltar
+    Usar(u64)
+    Quitar(u64)
+    Agregar
+    Guardar
+    Deshacer
+    PonerHz(i32)
+    Leer
+    Medir
+    Ajuste(i32)
+    Actualizar(i32)
+    Enlace(i32)
+}
+
+pub struct App {
+    pub r: Resumen = Resumen {}
+    pub visible: bool = true
+    pub preguntar: bool = false
+    pub seccion: Seccion = .Dpi
+    pub niveles: Vec<i32> = []
+    pub campos: Vec<str> = []
+    pub agarrado: Option<u64> = .None
+    pub mensaje: str = ""
+    pub conexion: str = ""
+    pub firmware: str = ""
+    pub receptor: str = ""
+    pub version: str = ""
+    pub nueva: str = ""
+    pub aviso_version: str = ""
+    pub bandeja: bool = false
+    pub arranque: bool = false
+    pub buscar: bool = true
+    pub fallo_ajuste: bool = false
+    pub imagen: ui.ImageId = ui.ImageId.none()
+    pub tiburon: ui.ImageId = ui.ImageId.none()
+}
+
+pub fn Resumen.dpi(r: Resumen, i: u64) -> i32 {
+    match i { 0 => r.dpi0, 1 => r.dpi1, 2 => r.dpi2, 3 => r.dpi3, 4 => r.dpi4, _ => r.dpi5 }
+}
+
+/// Hay cambios de DPI sin guardar.
+pub fn App.sucio(s: App) -> bool {
+    if s.niveles.len() != s.r.total.to_u64() { return true }
+    for i in 0..s.niveles.len() {
+        if s.niveles[i] != s.r.dpi(i) { return true }
+    }
+    false
+}
+
+pub fn App.libre(s: App) -> bool { s.r.trabajando == 0 && s.r.conexion != 0 }
+
+/// Múltiplo de 50 más cercano, dentro de los límites del mouse.
+pub fn ajustar(v: f32) -> i32 {
+    let x = std.f32.round(v / 50.0) * 50.0
+    if x < 50.0 { DPI_MIN } else if x > 42000.0 { DPI_MAX } else { x.to_i32() }
+}
+
+/// Posición (0 a 1) en la escala logarítmica, y al revés.
+pub fn fraccion(v: i32) -> f32 {
+    std.f32.ln(std.num.max<f32>(v.to_f32(), 50.0) / 50.0) / std.f32.ln(840.0)
+}
+
+pub fn dpi_en(f: f32) -> i32 { ajustar(50.0 * std.f32.pow(840.0, ui.clamp01(f))) }
+
+/// Lo que se escribe en un campo: solo cuenta si es un número.
+pub fn leer_dpi(t: str) -> Option<i32> {
+    let n = std.num.parse_u64(t.trim()) catch { _ => return .None }
+    if n == 0 || n > 99999 { .None } else { .Some(ajustar(n.to_f32())) }
+}
+
+fn App.copiar_mouse(mut s: App) {
+    s.niveles.clear()
+    for i in 0..s.r.total.to_u64() { s.niveles.push(s.r.dpi(i)) }
+    s.reescribir()
+}
+
+fn App.reescribir(mut s: App) {
+    s.campos.clear()
+    for i in 0..s.niveles.len() { s.campos.push("${s.niveles[i]}") }
+}
+
+/// Un DPI habitual que no esté en la lista, para que su punto no tape a otro.
+pub fn nivel_nuevo(n: Vec<i32>) -> i32 {
+    for v in [800i32, 1600, 400, 3200, 6400, 12800] {
+        if !n.contains(v) { return v }
+    }
+    800
+}
+
+/// Trae lo último del mouse sin borrar lo que se está editando.
+fn App.refrescar(mut s: App) needs { Nucleo } {
+    let sucio = s.sucio()
+    let antes = s.r
+    let nuevo = Resumen {}
+    Nucleo.resumen(mut nuevo)
+    s.r = nuevo
+    if antes != nuevo || s.version.is_empty() {
+        s.mensaje = texto(0)
+        s.conexion = texto(1)
+        s.firmware = texto(2)
+        s.receptor = texto(3)
+        s.version = texto(4)
+        s.nueva = texto(5)
+        s.aviso_version = texto(6)
+    }
+    if s.r.conexion != 0 && (!sucio || antes.conexion == 0) && s.sucio() { s.copiar_mouse() }
+}
+
+fn App.leer_ajustes(mut s: App) needs { Nucleo } {
+    s.bandeja = Nucleo.ajuste(0) == 1
+    s.arranque = Nucleo.ajuste(1) == 1
+    s.buscar = Nucleo.ajuste(2) == 1
+}
+
+pub fn App.nueva_app(visible: bool) -> App needs { Nucleo } {
+    let s = App { visible }
+    s.leer_ajustes()
+    s.refrescar()
+    move s
+}
+
+pub fn al(mut s: App, move m: Msg, mut c: ui.Cmds<Msg>) needs { Nucleo } {
+    match move m {
+        .Tic => {
+            let e = Nucleo.evento()
+            if e == 1 { s.visible = true }
+            s.refrescar()
+            // Al salir desde el menú, o con el instalador ya en marcha.
+            if e == 2 || s.r.actualizar == LISTA { c.quit() }
+        }
+        .PedirCierre => if s.bandeja { s.visible = false } else { s.preguntar = true }
+        .ABandeja => {
+            s.bandeja = Nucleo.poner_ajuste(0, 1) == 1
+            s.preguntar = false
+            s.visible = false
+        }
+        .CerrarTodo => c.quit()
+        .Volver => s.preguntar = false
+        .Ir(x) => {
+            s.seccion = x
+            s.fallo_ajuste = false
+            if x == .Ajustes { s.leer_ajustes() }
+        }
+        .Escribir(i, t) => if i < s.campos.len() && t.len() <= 5 {
+            if leer_dpi(t) is .Some(v) { s.niveles[i] = v }
+            s.campos[i] = move t
+        }
+        .Agarrar(f, tolerancia) => {
+            let mejor = tolerancia
+            s.agarrado = .None
+            for i in 0..s.niveles.len() {
+                let d = std.f32.abs(fraccion(s.niveles[i]) - f)
+                if d <= mejor { mejor = d; s.agarrado = .Some(i) }
+            }
+        }
+        .Mover(f) => if s.agarrado is .Some(i) {
+            if i < s.niveles.len() {
+                s.niveles[i] = dpi_en(f)
+                s.reescribir()
+            }
+        }
+        .Soltar => s.agarrado = .None
+        .Usar(i) => if s.libre() { Nucleo.nivel(i.to_i32() + 1) }
+        .Quitar(i) => if s.niveles.len() > 1 && i < s.niveles.len() {
+            let _ = s.niveles.remove(i) ?? 0
+            s.reescribir()
+        }
+        .Agregar => if s.niveles.len() < MAX_NIVELES {
+            s.niveles.push(nivel_nuevo(s.niveles))
+            s.reescribir()
+        }
+        .Guardar => if s.libre() {
+            s.reescribir()
+            Nucleo.dpi(s.niveles)
+        }
+        .Deshacer => s.copiar_mouse()
+        .PonerHz(h) => if s.libre() { Nucleo.hz(h) }
+        .Leer => Nucleo.leer()
+        .Medir => Nucleo.medir()
+        .Ajuste(n) => {
+            let antes = if n == 0 { s.bandeja } else if n == 1 { s.arranque } else { s.buscar }
+            s.fallo_ajuste = Nucleo.poner_ajuste(n, if antes { 0 } else { 1 }) == 0
+            s.leer_ajustes()
+        }
+        .Actualizar(n) => Nucleo.actualizar(n)
+        .Enlace(n) => Nucleo.enlace(n)
+    }
+}
+
+/// Lo que cambia el dibujo del tiburón.
+pub fn Resumen.carga(r: Resumen) -> i32 {
+    if r.conexion == 0 { -1 } else { r.bateria * 2 + r.cargando }
+}
+
+/// Resultado de contar las lecturas reales. El `bool` indica si coincide con lo elegido.
+pub fn Resumen.medicion(r: Resumen) -> (str, bool) {
+    if r.midiendo == 1 { return ("Mueve el mouse rápido, en círculos… ${r.medido} por segundo", true) }
+    if r.medido < 0 { return ("", true) }
+    if r.medido == 0 { return ("No llegaron lecturas del R6. Inténtalo otra vez moviéndolo.", false) }
+    if r.medido * 100 >= r.hz * 85 && r.medido * 100 <= r.hz * 120 {
+        return ("Funciona: llegaron ${r.medido} lecturas por segundo.", true)
+    }
+    ("Llegaron ${r.medido} por segundo, no ${r.hz}. Repítelo moviéndolo más rápido y sin parar.", false)
+}
