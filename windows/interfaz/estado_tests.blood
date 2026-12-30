@@ -1,0 +1,40 @@
+namespace atkr6
+
+test "escala de DPI" {
+    assert fraccion(50) == 0.0
+    assert dpi_en(0.0) == 50
+    assert dpi_en(1.0) == 42000
+    assert ajustar(824.0) == 800
+    assert ajustar(826.0) == 850
+    assert ajustar(1.0) == 50
+    assert ajustar(99999.0) == 42000
+    for v in [50i32, 400, 800, 1600, 3200] { assert dpi_en(fraccion(v)) == v }
+}
+
+test "texto de los campos" {
+    assert leer_dpi("1600") == .Some(1600)
+    assert leer_dpi(" 810 ") == .Some(800)
+    assert leer_dpi("") == .None
+    assert leer_dpi("abc") == .None
+    assert leer_dpi("0") == .None
+}
+
+test "cambios sin guardar y nivel nuevo" {
+    let s = App { r: Resumen { total: 2, dpi0: 800, dpi1: 1600 }, niveles: [800, 1600] }
+    assert !s.sucio()
+    s.niveles[1] = 1650
+    assert s.sucio()
+    assert nivel_nuevo([800, 1600]) == 400
+    assert nivel_nuevo([400]) == 800
+}
+
+test "resultado de medir los Hz" {
+    let (_, a) = Resumen { hz: 1000, medido: 986 }.medicion()
+    assert a
+    let (_, b) = Resumen { hz: 8000, medido: 1000 }.medicion()
+    assert !b
+    let (_, c) = Resumen { hz: 125, medido: 1000 }.medicion()
+    assert !c
+    let (t, _) = Resumen { hz: 125 }.medicion()
+    assert t.is_empty()
+}

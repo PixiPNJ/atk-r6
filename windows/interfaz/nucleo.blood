@@ -1,0 +1,56 @@
+/// Funciones de la parte en Rust (windows/nucleo): mouse, bandeja, ajustes y actualizaciones.
+namespace atkr6
+
+/// Mismo orden que `Resumen` en windows/nucleo/src/lib.rs.
+@repr(C) @derive(Copy, Eq)
+pub struct Resumen {
+    pub conexion: i32 = 0
+    pub trabajando: i32 = 0
+    pub dormido: i32 = 0
+    pub fallo: i32 = 0
+    pub cambios: i32 = 0
+    pub bateria: i32 = 0
+    pub cargando: i32 = 0
+    pub minutos: i32 = -1
+    pub perfil: i32 = 0
+    pub hz: i32 = 0
+    pub hz_maximo: i32 = 0
+    pub coincide: i32 = 0
+    pub activo: i32 = 0
+    pub total: i32 = 0
+    pub dpi0: i32 = 0
+    pub dpi1: i32 = 0
+    pub dpi2: i32 = 0
+    pub dpi3: i32 = 0
+    pub dpi4: i32 = 0
+    pub dpi5: i32 = 0
+    pub actualizar: i32 = 0
+    pub avance: i32 = 0
+    pub midiendo: i32 = 0
+    pub medido: i32 = -1
+}
+
+pub extern service Nucleo {
+    fn iniciar() -> i32 = "atk_iniciar"
+    fn terminar() = "atk_terminar"
+    fn evento() -> i32 = "atk_evento"
+    fn resumen(mut r: Resumen) = "atk_resumen"
+    fn texto(cual: i32, mut sal: [u8]) -> i32 = "atk_texto"
+    fn leer() = "atk_leer"
+    fn hz(hz: i32) = "atk_hz"
+    fn nivel(n: i32) = "atk_nivel"
+    fn dpi(v: [i32]) = "atk_dpi"
+    fn ajuste(cual: i32) -> i32 = "atk_ajuste"
+    fn poner_ajuste(cual: i32, si: i32) -> i32 = "atk_poner_ajuste"
+    fn actualizar(accion: i32) = "atk_actualizar"
+    fn imagen(mut sal: [u8], w: i32, h: i32) -> i32 = "atk_imagen"
+    fn enlace(cual: i32) = "atk_enlace"
+    fn medir() = "atk_medir"
+    fn tiburon(mut sal: [u8], n: i32) -> i32 = "atk_tiburon"
+}
+
+pub fn texto(cual: i32) -> str needs { Nucleo } {
+    let b = Vec.filled<u8>(512, 0)
+    let n = Nucleo.texto(cual, mut b).to_u64()
+    std.text.from_utf8_slice(b[0..n]) catch { std.Malformed { .. } => "" }
+}

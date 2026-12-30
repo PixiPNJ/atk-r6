@@ -41,9 +41,31 @@ jobs:
           path: |
             atk-r6-linux-x86_64.tar.gz
             AtkR6-x86_64.AppImage
+  windows:
+    runs-on: windows-latest
+    env:
+      BLOOD: 0.0.26
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update; rustup default stable
+      # Blood fijado a una versión: aún cambia mucho y sin compatibilidad entre versiones.
+      - name: Instalar Blood
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://raw.githubusercontent.com/anomalyco/blood/v$env:BLOOD/tools/install/install.ps1" -OutFile "$env:RUNNER_TEMP\blood.ps1"
+          & "$env:RUNNER_TEMP\blood.ps1" -Version $env:BLOOD -InstallRoot "$env:RUNNER_TEMP\blood" -NoPathUpdate -SkipDoctor
+          "$env:RUNNER_TEMP\blood\bin" >> $env:GITHUB_PATH
+      - run: windows/compilar.ps1
+        shell: pwsh
+        env:
+          BLOOD_CPU: x86-64 # que funcione también en procesadores sin AVX2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: windows/salida/*.exe
   publicar:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [flatpak, binario]
+    needs: [flatpak, binario, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -54,7 +76,7 @@ jobs:
           merge-multiple: true
       - run: |
           find descargas -type f
-          gh release create "$GITHUB_REF_NAME" --generate-notes $(find descargas -name '*.flatpak' -o -name '*.AppImage' -o -name '*.tar.gz')
+          gh release create "$GITHUB_REF_NAME" --generate-notes $(find descargas -name '*.flatpak' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.exe')
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
