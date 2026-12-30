@@ -111,4 +111,3 @@ etiqueta como `v0.1.0`: GitHub compila y crea la Release. Los comandos del mouse
 ## Licencia
 
 [MIT](LICENSE). Proyecto sin relación con ATTACK SHARK; las marcas son de sus dueños.
-Hecho con ayuda de Claude.

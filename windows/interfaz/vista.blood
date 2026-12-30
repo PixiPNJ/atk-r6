@@ -456,7 +456,7 @@ fn acerca(s: App, mut v: ui.View<Msg>) {
             boton(mut v, "error", "Informar de un problema", .Normal, true, .Enlace(1))
         }
         v.spacer("h3", pt(1.0), pt(6.0))
-        escribir(mut v, "c", "© 2026 PixiPNJ · Licencia MIT · Hecho con ayuda de Claude", 13.0, 0, TENUE)
+        escribir(mut v, "c", "© 2026 PixiPNJ · Licencia MIT", 13.0, 0, TENUE)
     }
 }
 

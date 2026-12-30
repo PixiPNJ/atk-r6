@@ -277,7 +277,7 @@ impl App {
             }
             ui.add_space(6.0);
             ui.label(
-                RichText::new("© 2026 PixiPNJ · Licencia MIT · Hecho con ayuda de Claude").size(13.5).color(TENUE),
+                RichText::new("© 2026 PixiPNJ · Licencia MIT").size(13.5).color(TENUE),
             );
         });
     }
